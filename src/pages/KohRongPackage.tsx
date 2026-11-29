@@ -13,7 +13,7 @@ import { dayLabel, monthKey, monthLabel, tripEndDate } from "@/lib/trip-dates";
 import { useCheckout } from "@/lib/use-checkout";
 import { CheckoutPanel } from "@/components/allin/CheckoutPanel";
 import { SiteFooter } from "@/components/trip/SiteFooter";
-import { StickyCta, SCROLL_OFFSET } from "@/components/allin/Chrome";
+import { StickyCta, scrollOffset } from "@/components/allin/Chrome";
 import { gtmClearEcommerce, gtmPushEvent } from "@/utils/gtmTracker";
 import { buildTripEcommerceItem, CONVERSION_TYPE_ALL_IN, markCheckoutEventOnce } from "@/utils/ecommerceDataLayer";
 import { usePageTitle } from "@/seo/use-page-title";
@@ -22,7 +22,7 @@ import type { Trip, Departure } from "@/types/trip";
 
 const scrollToBooking = () => {
   const el = document.getElementById("booking");
-  if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET, behavior: "smooth" });
+  if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - scrollOffset(), behavior: "smooth" });
 };
 
 function H({ children }: { children: React.ReactNode }) {
@@ -71,7 +71,7 @@ export default function KohRongPackage() {
       <section className="border-b-[4px] border-mm-black bg-mm-paper py-14">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 md:grid-cols-2 md:px-6">
           <div>
-            <H>FIVE MORE NIGHTS<br />ON KOH RONG</H>
+            <H>FIVE NIGHTS<br />ON KOH RONG</H>
             <p className="mt-5 text-[15px] leading-snug text-mm-black/80">{PACKAGE.intro}</p>
             <p className="mt-3 text-[15px] leading-snug text-mm-black/80">{PACKAGE.pitch}</p>
           </div>

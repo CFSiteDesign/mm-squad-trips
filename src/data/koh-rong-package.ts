@@ -34,7 +34,7 @@ export const PACKAGE = {
   /** Fallback only: the live price comes from the trip row. */
   price: 220,
   intro:
-    "Not only is Koh Rong in Cambodia home to one of the world's most beautiful beaches, it's THE place to be for this season's parties. The island fills up fast, especially over weekends, so don't leave your plans to chance. Secure your bed, skip the planning, and save $$$ when you book it all together.",
+    "Not only is Koh Rong home to one of the world's most beautiful beaches, it's THE place to be for this season's parties. The island fills up fast, especially over weekends, so don't leave your plans to chance. Secure your bed, skip the planning, and save $$$ when you book it all together.",
   pitch:
     "Keep the good times going with five more nights on Koh Rong, including accommodation at Mad Monkey, daily breakfast, an all you can drink package on your first night, tickets to the Koh Rong Boat Party, Nestival, Soundgarden and plenty more good times on the island.",
   cta: "EXPLORE THE PACKAGE",

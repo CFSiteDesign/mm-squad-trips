@@ -15,7 +15,7 @@ import { SaleStrip } from "@/components/allin/SaleStrip";
 import { SiteFooter } from "@/components/trip/SiteFooter";
 import { TripCrossSell } from "@/components/trip/TripCrossSell";
 import { Starburst } from "@/components/brand/Sticker";
-import { SubNav, StickyCta, SCROLL_OFFSET } from "@/components/allin/Chrome";
+import { SubNav, StickyCta, scrollOffset } from "@/components/allin/Chrome";
 import { getTripContent, isPreNight, PRE_NIGHT_EMAIL, type TripSlug } from "@/data/trip-content";
 import { Booking } from "@/components/allin/Booking";
 import { independentContent, modeParams, useTravellerMode } from "@/lib/traveller-mode";
@@ -48,7 +48,7 @@ const mapSrcFor = (slug: string) =>
 const scrollToId = (id: string) => {
   const el = document.getElementById(id);
   if (!el) return;
-  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET, behavior: "smooth" });
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - scrollOffset(), behavior: "smooth" });
 };
 
 /** The adventure snapshot, in order. Departs shows once the trip's start weekday is known. */

@@ -5,14 +5,18 @@ import { useTravellerMode } from "@/lib/traveller-mode";
 import { ModePill } from "@/components/allin/ModeGate";
 import { publicUrl } from "@/lib/base-path";
 import { Route } from "lucide-react";
+import { SALE_BAR_PX, SaleBar, saleBarOn } from "@/components/allin/SaleStrip";
 
 export function Navbar() {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
   const { mode, chosen } = useTravellerMode();
+  const saleBar = saleBarOn();
 
   return (
+    <>
     <header className="fixed left-0 right-0 top-0 z-50 bg-mm-black/95 backdrop-blur-sm">
+      {saleBar && <SaleBar />}
       <div className="flex h-14 items-center justify-between px-4 md:h-16 md:px-8">
         <Link to="/" className="flex items-center gap-3">
           <Wordmark size={24} className="md:hidden" />
@@ -56,5 +60,8 @@ export function Navbar() {
         </nav>
       </div>
     </header>
+    {/* Pages already leave room for the navbar; this pushes them down by the bar too. */}
+    {saleBar && <div aria-hidden="true" style={{ height: SALE_BAR_PX }} />}
+    </>
   );
 }

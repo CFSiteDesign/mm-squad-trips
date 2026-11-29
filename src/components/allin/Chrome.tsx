@@ -1,9 +1,13 @@
 // Shared furniture for the ALL IN pages.
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { SALE_BAR_PX, saleBarOn } from "./SaleStrip";
 
-/** Fixed navbar (56px) + this sticky sub-nav (~52px), so anchors clear both. */
-export const SCROLL_OFFSET = 116;
+/** Fixed navbar (56px) + this sticky sub-nav (~52px), plus the Black Friday bar
+ *  while it's up, so anchors clear them all. */
+export function scrollOffset(): number {
+  return 116 + (saleBarOn() ? SALE_BAR_PX : 0);
+}
 
 /**
  * Sticky sub-navigation. Horizontal tabs on desktop, a scrollable pill row on
@@ -23,7 +27,7 @@ export function SubNav({ sections }: { sections: { id: string; label: string }[]
       },
       // Top band only, so "active" means "heading is near the top of the screen"
       // rather than "any part of the section is on screen".
-      { rootMargin: `-${SCROLL_OFFSET + 8}px 0px -70% 0px`, threshold: 0 },
+      { rootMargin: `-${scrollOffset() + 8}px 0px -70% 0px`, threshold: 0 },
     );
     for (const s of sections) {
       const el = document.getElementById(s.id);
@@ -35,12 +39,12 @@ export function SubNav({ sections }: { sections: { id: string; label: string }[]
   const go = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
-    const y = el.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET;
+    const y = el.getBoundingClientRect().top + window.scrollY - scrollOffset();
     window.scrollTo({ top: y, behavior: "smooth" });
   };
 
   return (
-    <nav className="sticky top-14 z-40 border-y-[3px] border-mm-black bg-mm-bone">
+    <nav className={`sticky z-40 border-y-[3px] border-mm-black bg-mm-bone ${saleBarOn() ? "top-[92px]" : "top-14"}`}>
       <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:justify-start md:gap-2 md:px-6">
         {sections.map((s) => (
           <button

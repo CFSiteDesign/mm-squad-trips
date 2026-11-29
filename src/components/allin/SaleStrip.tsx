@@ -14,3 +14,25 @@ export function SaleStrip({ slug, className = "" }: { slug?: string; className?:
     </p>
   );
 }
+
+/** Height of the sale bar. The navbar adds a spacer this tall, and the sub-nav
+ *  and anchor jumps add it to their offsets, so the bar never covers a page. */
+export const SALE_BAR_PX = 36;
+
+/** True while the sale is on for this visitor (everyone from 27 Nov, early-access links from 26 Nov). */
+export function saleBarOn(): boolean {
+  return saleOff("vietnam") > 0;
+}
+
+/** The pink bar across the top of every page during the sale (Lexie, 27 Nov
+ *  2026: "a big top banner about the UP TO $200 OFF $0 DEPOSIT"). Same words as
+ *  the strip. One line at every width, exactly SALE_BAR_PX tall. */
+export function SaleBar() {
+  return (
+    <div className="flex h-9 items-center justify-center overflow-hidden whitespace-nowrap border-b-[3px] border-mm-black bg-mm-pink px-3 font-display text-[12px] tracking-[0.04em] text-mm-black sm:text-sm">
+      <span>BLACK FRIDAY · UP TO $200 OFF + {depositText()} DEPOSIT</span>
+      <span className="hidden lg:inline">&nbsp;· ENDS SUN 29 NOV, 23:59 BALI TIME ·&nbsp;</span>
+      <a href={SALE_TERMS_URL} target="_blank" rel="noreferrer" className="hidden underline underline-offset-2 lg:inline">T&amp;CS</a>
+    </div>
+  );
+}

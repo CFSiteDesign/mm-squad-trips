@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { useTravellerMode } from "@/lib/traveller-mode";
+import { SaleStrip } from "@/components/allin/SaleStrip";
 
 export function ModeGate() {
   const { gateOpen, chosen, choose, closeGate } = useTravellerMode();
@@ -27,6 +28,8 @@ export function ModeGate() {
             <X className="h-4 w-4" strokeWidth={3} />
           </button>
         )}
+        {/* The gate covers the page on a first visit, so the sale goes on it too (Black Friday, 27-29 Nov 2026). */}
+        <SaleStrip className="mb-4 mr-8" />
         <p className="font-sticker text-[10px] tracking-[0.16em] text-mm-black/60">FIRST THINGS FIRST</p>
         <h2 id="mode-gate-title" className="mt-1 font-display text-[clamp(2rem,7vw,3.25rem)] leading-[0.92] text-mm-black">
           HOW ARE YOU<br />TRAVELLING?
