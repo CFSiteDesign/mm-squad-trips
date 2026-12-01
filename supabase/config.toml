@@ -82,3 +82,6 @@ verify_jwt = false
 
 [functions.trip-builder-test-emails]
 verify_jwt = false
+
+[functions.ops-health]
+verify_jwt = false

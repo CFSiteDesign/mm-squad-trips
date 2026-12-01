@@ -100,6 +100,7 @@ Deno.serve(async (req) => {
             });
           }
           console.error("Booking saved, a follow-up step failed:", session.id, msg);
+          await recordWebhookError(event, "after_save", msg);
         }
       }
       // Keep the Creator Revenue Hub in sync (new booking → pending
@@ -114,6 +115,9 @@ Deno.serve(async (req) => {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Webhook handler error:", msg);
+    // Still 200 (unchanged), but no longer only a log line: the morning health
+    // check reads webhook_errors and names what failed (1 Dec 2026).
+    await recordWebhookError(event, "handler", msg);
     return new Response(JSON.stringify({ received: true, error: msg }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -644,6 +648,23 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
 }
 
 /** Tells the ops team once per Stripe session that a finished checkout didn't become a booking. Never throws. */
+/** Best effort: a failed step leaves a row for the morning health check. Never throws. */
+async function recordWebhookError(event: Stripe.Event, stage: "handler" | "after_save", message: string) {
+  try {
+    const obj = event.data?.object as { id?: string; object?: string; metadata?: Record<string, string> | null } | undefined;
+    await envClient().from("webhook_errors").insert({
+      event_id: event.id,
+      event_type: event.type,
+      kind: obj?.metadata?.kind ?? null,
+      session_id: obj?.object === "checkout.session" ? obj.id ?? null : null,
+      stage,
+      message: message.slice(0, 1000),
+    });
+  } catch (e) {
+    console.warn("webhook_errors insert failed:", e instanceof Error ? e.message : e);
+  }
+}
+
 async function alertBookingNotSaved(session: Stripe.Checkout.Session, reason: string) {
   try {
     const sb = envClient();
