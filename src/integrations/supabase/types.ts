@@ -1176,6 +1176,42 @@ export type Database = {
         }
         Relationships: []
       }
+      webhook_errors: {
+        Row: {
+          created_at: string
+          event_id: string | null
+          event_type: string | null
+          id: string
+          kind: string | null
+          message: string
+          resolved_at: string | null
+          session_id: string | null
+          stage: string
+        }
+        Insert: {
+          created_at?: string
+          event_id?: string | null
+          event_type?: string | null
+          id?: string
+          kind?: string | null
+          message: string
+          resolved_at?: string | null
+          session_id?: string | null
+          stage: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string | null
+          event_type?: string | null
+          id?: string
+          kind?: string | null
+          message?: string
+          resolved_at?: string | null
+          session_id?: string | null
+          stage?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1190,6 +1226,7 @@ export type Database = {
       }
       get_cron_secret: { Args: never; Returns: string }
       normalize_cron_secret: { Args: { _value: string }; Returns: string }
+      ops_health_report: { Args: never; Returns: Json }
       recompute_departure_spots: {
         Args: { _departure_id: string }
         Returns: undefined
