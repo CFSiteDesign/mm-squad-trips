@@ -99,12 +99,16 @@ Deno.serve(async (req) => {
     (deps ?? []).map((d) => [String(d.id), { status: String(d.status ?? ""), date: String(d.departure_date ?? "") }]),
   );
 
-  const { data: bookings, error: bErr } = await sb
+  // Every booking with any discount code, then keep the creator ones here. Listing
+  // the creator code ids in the query itself (598 of them by Dec 2026) made the
+  // request address too long to send, so every push failed from mid-September.
+  const { data: coded, error: bErr } = await sb
     .from("bookings")
     .select("discount_code_id,trip_id,departure_id,status,payment_type,balance_status,stripe_session_id,id,created_at")
-    .in("discount_code_id", Array.from(byId.keys()))
+    .not("discount_code_id", "is", null)
     .limit(10000);
   if (bErr) return jr({ error: bErr.message }, 500);
+  const bookings = (coded ?? []).filter((b) => byId.has(String(b.discount_code_id)));
 
   // Aggregate per code per month, deduped per checkout (lead row + members
   // share one stripe_session_id — one booking, one commission).
