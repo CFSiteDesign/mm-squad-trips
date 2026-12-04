@@ -1,11 +1,15 @@
 // Admin CRUD over the five tables. Token-gated.
 // POST body: { table, op, ...args }
-//   op = "list" | "create" | "update" | "delete" | "cancel-booking"
+//   op = "list" | "create" | "update" | "delete"
+//   Cancelling (table "bookings"): "cancel-quote" | "cancel-booking" | "refund-get" | "refund-retry"
 //   Booking sheets (table "bookings"): "sheets-list" | "sheet-link-save" | "sheet-delete"
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { verifyAdminToken, adminAuthHeaderToken } from "../_shared/admin-auth.ts";
+import Stripe from "https://esm.sh/stripe@18.5.0";
 import { cancelBookingValues } from "../_shared/booking-cancel.ts";
+import { bookingPayments, REFUND_COLS, type RefundRecord, sendRefund } from "../_shared/booking-refund.ts";
+import { daysUntilDeparture, type RefundChoice, refundQuote, splitRefund } from "../_shared/refund-policy.ts";
 import { closeTrip, tripRefFromSession } from "../_shared/trip-builder-book.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
 import { driveLink, driveLinkKind, driveLinkProblem } from "../_shared/booking-sheets.ts";
@@ -76,16 +80,55 @@ Deno.serve(async (req) => {
       return jr({ ok: true });
     }
 
+    // What cancelling this booking would give back (Charlie, 4 Dec 2026). Reads Stripe, changes nothing.
+    if (op === "cancel-quote") {
+      if (table !== "bookings") return jr({ error: "Only bookings can be cancelled" }, 400);
+      const found = await readForCancel(sb, body.id);
+      if ("error" in found) return jr({ error: found.error }, found.code);
+      return jr(await quoteFor(found.row));
+    }
+
     // Bookings stay read-only otherwise. Every row of the booking goes together, whichever row was opened.
+    // refund: "none" (the default), "policy" (what the published rule gives back) or "full".
     if (op === "cancel-booking") {
       if (table !== "bookings") return jr({ error: "Only bookings can be cancelled" }, 400);
       const { id } = body;
-      if (!id) return jr({ error: "id required" }, 400);
-      const { data: row, error: readErr } = await sb.from("bookings").select("stripe_session_id,balance_status").eq("id", id).maybeSingle();
-      if (readErr) return jr({ error: readErr.message }, 400);
-      if (!row) return jr({ error: "Booking not found" }, 404);
-      // A trip builder booking is one part of a whole trip. Closing it closes the trip, or its later payments would carry on.
+      const choice = String(body.refund ?? "none") as RefundChoice;
+      if (!["none", "policy", "full"].includes(choice)) return jr({ error: "Unknown refund choice" }, 400);
+      const found = await readForCancel(sb, id);
+      if ("error" in found) return jr({ error: found.error }, found.code);
+      const row = found.row;
       const tripRef = tripRefFromSession(row.stripe_session_id);
+
+      if (choice !== "none") {
+        if (String(row.status) === "Cancelled") return jr({ error: "This booking is already cancelled" }, 409);
+        const q = await quoteFor(row);
+        if (q.blocked || !q.quote) return jr({ error: q.blocked ?? "This booking can't be refunded from here" }, 409);
+        const amount = q.quote[choice];
+        if (amount <= 0) return jr({ error: "There's nothing to refund" }, 409);
+        // What they pressed has to be what gets sent.
+        if (Number(body.expected_cents) !== amount) return jr({ error: "The refund amount has changed. Close this and open it again." }, 409);
+
+        // The refund is written down first, then the booking is cancelled, then the money goes.
+        const { data: rec, error: recErr } = await sb.from("booking_refunds").insert({
+          booking_ref: row.booking_ref, stripe_session_id: row.stripe_session_id, departure_date: q.departureDate, days_to_go: q.quote.daysToGo,
+          choice, amount_cents: amount, plan: splitRefund(q.payments, amount), status: "waiting",
+        }).select(REFUND_COLS).single();
+        if (recErr) return jr({ error: recErr.code === "23505" ? "This booking is already being cancelled" : `Nothing was cancelled or refunded: ${recErr.message}` }, 409);
+
+        // Only if the balance is as it was a moment ago: if the daily charge has just gone through, the amount above is wrong.
+        const cancel = sb.from("bookings").update(cancelBookingValues(row.balance_status)).eq("stripe_session_id", row.stripe_session_id).neq("status", "Cancelled");
+        const { data: done, error } = await (row.balance_status === null ? cancel.is("balance_status", null) : cancel.eq("balance_status", row.balance_status)).select("id");
+        if (error || !done?.length) {
+          await sb.from("booking_refunds").delete().eq("id", rec.id);
+          return jr({ error: `Nothing was cancelled or refunded: ${error?.message ?? "the booking has just changed, so open it again"}` }, 409);
+        }
+        const sent = await sendRefund(stripeClient()!, sb, rec as unknown as RefundRecord);
+        await triggerCommissionPush(sb);
+        return jr({ ok: true, spots: done.length, refund: sent });
+      }
+
+      // A trip builder booking is one part of a whole trip. Closing it closes the trip, or its later payments would carry on.
       if (tripRef) {
         const { data: trip } = await sb.from("trip_builder_requests").select("ref,status,pay_schedule").eq("ref", tripRef).maybeSingle();
         if (trip) {
@@ -97,8 +140,29 @@ Deno.serve(async (req) => {
       const match = sb.from("bookings").update(cancelBookingValues(row.balance_status));
       const { data: done, error } = await (row.stripe_session_id ? match.eq("stripe_session_id", row.stripe_session_id) : match.eq("id", id)).select("id");
       if (error) return jr({ error: error.message }, 400);
+      // Best effort: the record that someone chose not to refund. Cancelling never waits on it.
+      if (row.stripe_session_id) {
+        const { error: noteErr } = await sb.from("booking_refunds").insert({ booking_ref: row.booking_ref, stripe_session_id: row.stripe_session_id, choice: "none", status: "none" });
+        if (noteErr) console.warn("no-refund note not saved:", noteErr.message);
+      }
       await triggerCommissionPush(sb);
       return jr({ ok: true, spots: done?.length ?? 0 });
+    }
+
+    // The refund on a cancelled booking, and another try if Stripe said no.
+    if (op === "refund-get" || op === "refund-retry") {
+      if (table !== "bookings") return jr({ error: "Refunds belong to bookings" }, 400);
+      const found = await readForCancel(sb, body.id);
+      if ("error" in found) return jr({ error: found.error }, found.code);
+      const { data: rec, error } = await sb.from("booking_refunds").select(REFUND_COLS).eq("stripe_session_id", found.row.stripe_session_id ?? "").maybeSingle();
+      if (error) return jr({ error: error.message }, 400);
+      if (op === "refund-get") return jr({ refund: rec ?? null });
+      if (!rec || rec.choice === "none") return jr({ error: "There's no refund to send" }, 404);
+      if (rec.status === "sent") return jr({ error: "This refund has already been sent" }, 409);
+      if (String(found.row.status) !== "Cancelled") return jr({ error: "Cancel the booking first" }, 409);
+      const stripe = stripeClient();
+      if (!stripe) return jr({ error: "Stripe isn't set up" }, 503);
+      return jr({ ok: true, refund: await sendRefund(stripe, sb, rec as unknown as RefundRecord) });
     }
 
     // Booking sheets (Charlie, 24 Nov 2026; Drive links since 26 Nov): revenue attach the
@@ -150,6 +214,54 @@ Deno.serve(async (req) => {
     return jr({ error: e instanceof Error ? e.message : "error" }, 500);
   }
 });
+
+function stripeClient(): Stripe | null {
+  const key = Deno.env.get("STRIPE_SECRET_KEY");
+  return key ? new Stripe(key, { apiVersion: "2025-08-27.basil" }) : null;
+}
+
+type CancelRow = {
+  id: string; booking_ref: string | null; status: string; group_size: number | null; payment_type: string | null; balance_status: string | null;
+  stripe_session_id: string | null; stripe_payment_intent_id: string | null; stripe_balance_payment_intent_id: string | null;
+  underfill_notice_sent_at: string | null; departures: { departure_date: string | null; status: string | null } | null;
+};
+
+async function readForCancel(sb: SupabaseClient, id: unknown): Promise<{ row: CancelRow } | { error: string; code: number }> {
+  if (!id) return { error: "id required", code: 400 };
+  const { data, error } = await sb.from("bookings")
+    .select("id,booking_ref,status,group_size,payment_type,balance_status,stripe_session_id,stripe_payment_intent_id,stripe_balance_payment_intent_id,underfill_notice_sent_at,departures(departure_date,status)")
+    .eq("id", id).maybeSingle();
+  if (error) return { error: error.message, code: 400 };
+  if (!data) return { error: "Booking not found", code: 404 };
+  return { row: data as unknown as CancelRow };
+}
+
+async function quoteFor(row: CancelRow) {
+  const departureDate = row.departures?.departure_date ?? null;
+  const base = { departureDate, payments: [] as Awaited<ReturnType<typeof bookingPayments>>["payments"], quote: null, blocked: null as string | null };
+  const stripe = stripeClient();
+  if (!stripe) return { ...base, blocked: "Stripe isn't set up, so no refund can be sent from here." };
+  let read: Awaited<ReturnType<typeof bookingPayments>>;
+  try {
+    read = await bookingPayments(stripe, row);
+  } catch (e) {
+    return { ...base, blocked: `Stripe couldn't be read (${e instanceof Error ? e.message : "error"}). You can still cancel without a refund.` };
+  }
+  if (read.blocked) return { ...base, blocked: read.blocked };
+  return {
+    ...base,
+    payments: read.payments,
+    quote: refundQuote({
+      payments: read.payments,
+      spots: Number(row.group_size) || 1,
+      paymentType: row.payment_type ?? "",
+      savedCardOnly: read.savedCardOnly,
+      daysToGo: daysUntilDeparture(departureDate, new Date()),
+      departureCancelled: row.departures?.status === "cancelled",
+      smallCrewNotice: !!row.underfill_notice_sent_at,
+    }),
+  };
+}
 
 function jr(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

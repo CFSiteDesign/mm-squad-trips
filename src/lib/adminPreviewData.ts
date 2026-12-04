@@ -1,6 +1,7 @@
 // Fake data used ONLY by /adminpreview so the layout can be reviewed without a login.
 // Nothing here touches the real database.
-import type { AdminTable, BookingSheet } from "@/lib/admin";
+import type { AdminTable, BookingSheet, CancelQuote } from "@/lib/admin";
+import { daysUntilDeparture, type PaymentOnCard, refundQuote } from "../../supabase/functions/_shared/refund-policy";
 import type { SquadAdminData } from "@/lib/squad";
 
 const TRIP_IDS = {
@@ -127,6 +128,9 @@ const nearBase = bookings[0];
 const nearBookings: Record<string, unknown>[] = [
   { ...nearBase, id: "55555555-5555-4555-8555-5555555555a1", booking_ref: "DEMO-2001", trip_id: TRIP_IDS.vietnam, departure_id: "22222222-2222-4222-8222-2222222222a1", booking_type: "Solo", group_id: null, group_size: 1, lead_name: "Hannah Lee", lead_email: "hannah.lee@example.com", lead_solo: true, additional_travelers: null, group_members: ["Hannah Lee"], original_price: 850, discount_code_id: null, discount_amount: 0, final_price: 850, amount_paid: 850, balance_amount: 751, balance_due_date: day(-2), balance_status: "charged", status: "Confirmed", stripe_session_id: "cs_demo_near_1", stripe_customer_id: "cus_DemoNear1AbCdEf", created_at: iso(-20), updated_at: iso(-1), traveller_mode: "independent", whatsapp_opt_in: true, whatsapp_opt_in_at: iso(-20), klaviyo_synced_at: iso(-20), reminder_7d_sent_at: iso(-1), underfill_notice_sent_at: null },
   { ...nearBase, id: "55555555-5555-4555-8555-5555555555a2", booking_ref: "DEMO-2002", trip_id: TRIP_IDS.indonesia7, departure_id: "22222222-2222-4222-8222-2222222222a2", booking_type: "Group lead", group_id: "GRP-NEAR", group_size: 2, lead_name: "Tom Becker", lead_email: "tom.becker@example.com", lead_solo: false, additional_travelers: [{ name: "Jess Becker", age: 25 }], group_members: ["Tom Becker", "Jess Becker"], original_price: 465, discount_code_id: null, discount_amount: 0, final_price: 465, amount_paid: 99, balance_amount: 366, balance_due_date: day(2), balance_status: "scheduled", status: "Confirmed", stripe_session_id: "cs_demo_near_2", stripe_customer_id: "cus_DemoNear2AbCdEf", created_at: iso(-12), updated_at: iso(-1), traveller_mode: "crew", whatsapp_opt_in: false, whatsapp_opt_in_at: null, klaviyo_synced_at: iso(-12), reminder_7d_sent_at: null, underfill_notice_sent_at: iso(-1) },
+  // Balance already paid, far enough out for the refund rule to give some or all of it back (Cancel booking).
+  { ...nearBase, id: "55555555-5555-4555-8555-5555555555a3", booking_ref: "DEMO-2003", trip_id: TRIP_IDS.vietnam, departure_id: DEP_IDS.v2, booking_type: "Solo", group_id: null, group_size: 1, lead_name: "Priya Shah", lead_email: "priya.shah@example.com", lead_solo: true, additional_travelers: null, group_members: ["Priya Shah"], payment_type: "Full", original_price: 850, discount_code_id: null, discount_amount: 0, final_price: 850, amount_paid: 850, balance_amount: 751, balance_due_date: day(51), balance_status: "charged", status: "Confirmed", stripe_session_id: "cs_demo_near_3", stripe_customer_id: "cus_DemoNear3AbCdEf", created_at: iso(-9), updated_at: iso(-2) },
+  { ...nearBase, id: "55555555-5555-4555-8555-5555555555a4", booking_ref: "DEMO-2004", trip_id: TRIP_IDS.cambodia, departure_id: DEP_IDS.c1, booking_type: "Group lead", group_id: "GRP-PAID", group_size: 2, lead_name: "Leo Martin", lead_email: "leo.martin@example.com", lead_solo: false, additional_travelers: [{ name: "Ana Martin", age: 27 }], group_members: ["Leo Martin", "Ana Martin"], payment_type: "Full", original_price: 700, discount_code_id: null, discount_amount: 0, final_price: 700, amount_paid: 700, balance_amount: 601, balance_due_date: day(60), balance_status: "charged", status: "Confirmed", stripe_session_id: "cs_demo_near_4", stripe_customer_id: "cus_DemoNear4AbCdEf", created_at: iso(-9), updated_at: iso(-2) },
 ];
 
 const email_send_log = [
@@ -218,3 +222,22 @@ export const previewSquadAdmin: SquadAdminData = {
   ],
   stats: { totalLeaders: 2, totalBookings: 7, unlockedHalf: 0, unlockedFree: 1, pendingStudents: 1 },
 };
+
+/** /adminpreview: the real refund rule on made-up payments. Alex leaves in 26 days, so it's shown with the balance paid too. */
+export function previewCancelQuote(id: string): CancelQuote {
+  const row = [...nearBookings, ...bookings].find((b) => b.id === id) as Record<string, unknown> | undefined;
+  const dep = [...departures, ...nearDepartures].find((d) => d.id === row?.departure_id) as Record<string, unknown> | undefined;
+  const departureDate = (dep?.departure_date as string | undefined) ?? null;
+  const spots = Number(row?.group_size ?? 1) || 1;
+  const balancePaid = row?.balance_status === "charged";
+  const payments: PaymentOnCard[] = [{ kind: "first", intent: "pi_demo_1", paid: 9900 * spots, refunded: 0 }];
+  if (balancePaid) payments.push({ kind: "balance", intent: "pi_demo_2", paid: Math.round(Number(row?.balance_amount ?? 0) * 100) * spots, refunded: 0 });
+  return {
+    departureDate,
+    blocked: null,
+    quote: refundQuote({
+      payments, spots, paymentType: String(row?.payment_type ?? ""), savedCardOnly: false, daysToGo: daysUntilDeparture(departureDate, new Date()),
+      departureCancelled: dep?.status === "cancelled", smallCrewNotice: !!row?.underfill_notice_sent_at,
+    }),
+  };
+}

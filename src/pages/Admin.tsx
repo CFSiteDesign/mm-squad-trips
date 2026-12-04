@@ -13,6 +13,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/comp
 import { AdminWalkthrough } from "@/components/admin/AdminWalkthrough";
 import SquadAdmin, { clearSquadCache } from "./SquadAdmin";
 import TripBuilderAdmin from "@/components/admin/TripBuilderAdmin";
+import { CancelBookingDialog, RefundLine } from "@/components/admin/CancelBookingDialog";
 
 type TravelerInfo = {
   role: string;
@@ -1246,24 +1247,9 @@ function RowEditor({ table, row, isNew, onClose, onSaved, siblings = [] }: {
     isNew && row.active === undefined ? { active: true, ...row } : { ...row }
   ));
   const [saving, setSaving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   function setVal(k: string, v: unknown) { setValues((s) => ({ ...s, [k]: v })); }
-
-  async function cancelBooking() {
-    const spots = Number(row.group_size ?? 1) || 1;
-    const fromTripBuilder = String(row.stripe_session_id ?? "").startsWith("tb:");
-    if (!confirm(`Cancel ${row.booking_ref ?? "this booking"} for ${row.lead_name ?? "this guest"} (${spots} spot${spots === 1 ? "" : "s"})?\n\n${fromTripBuilder ? "This came from the trip builder, so it closes the whole trip there too.\n\n" : ""}This stops any payment still to come and frees the spots. It doesn't refund or email anyone: refund in Stripe and tell the guest yourself. It can't be undone here.`)) return;
-    setSaving(true);
-    try {
-      await adminApi.cancelBooking(String(row.id));
-      toast.success("Booking cancelled. No more payments will be taken.");
-      onSaved();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not cancel the booking");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function save() {
     setSaving(true);
@@ -1368,11 +1354,13 @@ function RowEditor({ table, row, isNew, onClose, onSaved, siblings = [] }: {
             );
           })}
         </div>
+        {table === "bookings" && !isNew && String(row.status ?? "") === "Cancelled" && <RefundLine row={row} />}
+        {cancelling && <CancelBookingDialog row={row} onClose={() => setCancelling(false)} onDone={onSaved} />}
         <div className="mt-5 flex justify-end gap-2">
           {table === "bookings" && !isNew && String(row.status ?? "") !== "Cancelled" && (
             <Button
               variant="outline"
-              onClick={cancelBooking}
+              onClick={() => setCancelling(true)}
               disabled={saving}
               className="mr-auto rounded-none border-[2px] border-mm-black text-mm-pink"
             >

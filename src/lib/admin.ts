@@ -1,5 +1,6 @@
 // Thin client for the admin-api edge function. Token-gated.
 import { supabase } from "@/integrations/supabase/client";
+import type { RefundChoice, RefundQuote } from "../../supabase/functions/_shared/refund-policy";
 
 const TOKEN_KEY = "mm_admin_token";
 
@@ -73,6 +74,11 @@ async function call<T = unknown>(body: Record<string, unknown>): Promise<T> {
 
 export type AdminTable = "trips" | "departures" | "pricing_calendar" | "discount_codes" | "bookings" | "email_send_log";
 
+export type { RefundChoice };
+export type CancelQuote = { departureDate: string | null; quote: RefundQuote | null; blocked: string | null };
+export type RefundResult = { status: "sent" | "failed" | "busy"; cents: number; error: string | null };
+export type BookingRefund = { choice: RefundChoice; amount_cents: number; refunded_cents: number; status: "none" | "waiting" | "sending" | "sent" | "failed"; last_error: string | null };
+
 export const adminApi = {
   list: <T = Record<string, unknown>>(table: AdminTable, opts: { orderBy?: string; ascending?: boolean; limit?: number } = {}) =>
     call<{ rows: T[] }>({ table, op: "list", ...opts }).then((r) => r.rows),
@@ -82,9 +88,24 @@ export const adminApi = {
     call<{ row: T }>({ table, op: "update", id, values }).then((r) => r.row),
   remove: (table: AdminTable, id: string) =>
     call<{ ok: true }>({ table, op: "delete", id }),
-  /** Cancels every row of the booking: stops any remaining charge and frees the spots. No refund, no email. */
-  cancelBooking: (id: string) =>
-    call<{ ok: true; spots?: number; trip?: string }>({ table: "bookings", op: "cancel-booking", id }),
+  /** What cancelling would give back, read live from Stripe. Changes nothing. */
+  cancelQuote: async (id: string): Promise<CancelQuote> => {
+    if (isAdminPreview()) {
+      const { previewCancelQuote } = await import("@/lib/adminPreviewData");
+      return previewCancelQuote(id);
+    }
+    return call<CancelQuote>({ table: "bookings", op: "cancel-quote", id });
+  },
+  /** Cancels every row of the booking: stops any remaining charge, frees the spots, and sends the refund if one was chosen. No email. */
+  cancelBooking: (id: string, refund: RefundChoice = "none", expectedCents = 0) =>
+    call<{ ok: true; spots?: number; trip?: string; refund?: RefundResult }>({ table: "bookings", op: "cancel-booking", id, refund, expected_cents: expectedCents }),
+  /** The refund on a cancelled booking, if there is one. */
+  refundFor: async (id: string): Promise<BookingRefund | null> => {
+    if (isAdminPreview()) return null;
+    return call<{ refund: BookingRefund | null }>({ table: "bookings", op: "refund-get", id }).then((r) => r.refund);
+  },
+  retryRefund: (id: string) =>
+    call<{ ok: true; refund: RefundResult }>({ table: "bookings", op: "refund-retry", id }),
 };
 
 // Booking sheets (Charlie, 24 Nov 2026; Drive links since 26 Nov): revenue attach the
