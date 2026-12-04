@@ -19,6 +19,7 @@ import {
   squadMilestoneEmail,
   bookingNotSavedOpsEmail,
 } from "../_shared/email.ts";
+import { loadItineraryBlock } from "../_shared/itinerary.ts";
 import { BOOKING_NOT_SAVED_TEMPLATE, isDuplicateSave } from "../_shared/booking-save.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
 import { enqueueKlaviyo } from "../_shared/klaviyo.ts";
@@ -633,6 +634,7 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
           discountCode: (m.discount_code as string) || undefined,
           bookingType: isSoloLead || groupSize === 1 ? "solo" : "group",
           travellerMode: m.traveller_mode === "independent" || m.traveller_mode === "crew" ? m.traveller_mode : undefined,
+          itineraryHtml: await loadItineraryBlock(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000)),
         });
         const cc = opsCcForTrip(m.trip_name as string | null, m.trip_slug as string | null);
         sendEmail({ to: OPS_NOTIFY_EMAILS, cc: cc.length ? cc : undefined, subject: ops.subject, html: ops.html, templateName: "booking_ops_notification" }).catch((e) =>

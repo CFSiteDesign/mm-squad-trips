@@ -405,6 +405,8 @@ export function bookingOpsNotificationEmail(v: {
   bookingType?: "solo" | "group";
   /** From the gate. Decides the label only: every booking runs (no minimum since 8 Oct 2026). */
   travellerMode?: "independent" | "crew";
+  /** The guest's day-by-day, from loadItineraryBlock (already escaped). */
+  itineraryHtml?: string;
 }): { subject: string; html: string } {
   // Ops asked (9 Sep 2026) for the type to be unmissable: it is the first
   // word of the subject, the headline, a colour block and the first row.
@@ -466,7 +468,7 @@ ${badge}
     : solo ? "SOLO booking" : `GROUP booking (${spots} spots)`;
   return {
     subject: `${type}: ${v.leadName} · ${v.tripName} · ${v.departureDate}`,
-    html: shell(`New ${typeLabel.toLowerCase()} booking`, inner),
+    html: shell(`New ${typeLabel.toLowerCase()} booking`, inner + (v.itineraryHtml ?? "")),
   };
 }
 

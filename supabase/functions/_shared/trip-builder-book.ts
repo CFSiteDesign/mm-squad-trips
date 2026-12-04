@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { cancelBookingValues } from "./booking-cancel.ts";
 import { bookingOpsNotificationEmail, OPS_NOTIFY_EMAILS, opsCcForTrip, sendEmail } from "./email.ts";
+import { loadItineraryBlock } from "./itinerary.ts";
 import { readSummary, type Stop, type Summary } from "./trip-builder-crew.ts";
 import { addDays, cancelUnpaid, type Item, paidSoFar, readSchedule } from "./trip-builder-pay.ts";
 
@@ -118,6 +119,7 @@ export async function syncAllInBookings(sb: SupabaseClient, row: Row): Promise<A
         leadName: String(row.name ?? "Unknown"), leadEmail: guest ?? "", leadPhone: (row.whatsapp as string | null) ?? undefined,
         tripName: `${s.name} (trip builder ${ref})`, departureDate: s.from, spots: people, amount: `$${(paid[i] * people).toFixed(2)} USD through the trip builder`,
         bookingRef: ref, bookingType: people === 1 ? "solo" : "group",
+        itineraryHtml: await loadItineraryBlock(sb, slug, s.from, new Date()),
       });
       const cc = opsCcForTrip(s.name, slug);
       await sendEmail({ to: OPS_NOTIFY_EMAILS, cc: cc.length ? cc : undefined, subject: ops.subject, html: ops.html, templateName: "booking_ops_notification" }).catch((e) => console.warn("trip builder ALL IN ops email failed", e));

@@ -16,6 +16,7 @@ import {
   bookingConfirmedEmail,
   countryForSlug,
 } from "../_shared/email.ts";
+import { loadItineraryBlock } from "../_shared/itinerary.ts";
 
 function envClient() {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -243,6 +244,7 @@ async function processSession(
           squadCode: (m.squad_code as string) || undefined,
           discountCode: (m.discount_code as string) || undefined,
           bookingType: isSolo || m.lead_solo === "true" ? "solo" : "group",
+          itineraryHtml: await loadItineraryBlock(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000)),
         });
         const cc = opsCcForTrip(m.trip_name as string | null, m.trip_slug as string | null);
         await sendEmail({
