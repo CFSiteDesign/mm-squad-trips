@@ -23,7 +23,7 @@ const STOPS: Stop[] = [
       "Traditional Mexican family dinner to kick off the trip",
       "Bucket List Bike Tour looping the island",
       "Pool party with a live DJ running till late",
-      "Mad Monkey Boat Party (2–6PM) → unlimited BBQ & drinks after",
+      "Mad Monkey Boat Day (2–6PM) → unlimited BBQ & drinks after",
       "Three Turtles Snorkeling trip on the way out",
     ],
   },

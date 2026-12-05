@@ -76,7 +76,7 @@ const STOPS: Stop[] = [
       "Traditional Mexican family dinner",
       "Bucket List Bike Tour around the island",
       "Foam Party + Live DJ back at Mad Monkey",
-      "Boat Party (2–6PM) → unlimited BBQ & drinks after",
+      "Boat Day (2–6PM) → unlimited BBQ & drinks after",
       "Three Turtles Snorkeling trip on the way out",
     ],
   },
@@ -162,10 +162,10 @@ const DAYS: Day[] = [
   },
   {
     day: 8,
-    title: "The boat party",
+    title: "The boat day",
     image: assetUrl(stuGiliBoatParty.url),
     body:
-      "The one the whole island talks about. The Mad Monkey Boat Party kicks off at 2pm: four hours on the water, drinks flowing, DJs playing, everyone in. Roll back to the hostel by bike or on foot for an unlimited BBQ and more drinks to keep it rolling. One of those afternoons that doesn't really end.",
+      "The one the whole island talks about. The Mad Monkey Boat Day kicks off at 2pm: four hours on the water, drinks flowing, DJs playing, everyone in. Roll back to the hostel by bike or on foot for an unlimited BBQ and more drinks to keep it rolling. One of those afternoons that doesn't really end.",
     meals: "Dinner",
   },
   {

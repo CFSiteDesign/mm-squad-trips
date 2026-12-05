@@ -36,7 +36,7 @@ export const TRIP_SEO: Record<SeoSlug, TripSeo> = {
   },
   "indonesia-7": {
     title: "Indonesia Essentials: 7-Day Gili T and Lombok Trip | Mad Monkey ALL IN",
-    description: `7 days on Gili Trawangan and Lombok: island bike tours, boat parties, snorkelling and surf camp. ${sorted}, from $${priceOf("indonesia-7")}. ${deposit}`,
+    description: `7 days on Gili Trawangan and Lombok: island bike tours, boat days, snorkelling and surf camp. ${sorted}, from $${priceOf("indonesia-7")}. ${deposit}`,
   },
   vietnam: {
     title: "Vietnam Ultimate: 14-Day Backpacker Trip, Hanoi to Hoi An | Mad Monkey",

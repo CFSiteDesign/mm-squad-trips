@@ -108,8 +108,8 @@ export const ITINERARY: Day[] = [
   },
   {
     label: "Day 8", place: "Gili Trawangan",
-    body: "Set sail for the iconic Mad Monkey Boat Party (2:00 PM to 6:00 PM). Dance, swim, and soak up the island vibes out on the water. Keep the high energy going into the night back at the hostel with an unlimited BBQ feast and drinks.",
-    activities: "Mad Monkey Boat Party",
+    body: "Set sail for the iconic Mad Monkey Boat Day (2:00 PM to 6:00 PM). Dance, swim, and soak up the island vibes out on the water. Keep the high energy going into the night back at the hostel with an unlimited BBQ feast and drinks.",
+    activities: "Mad Monkey Boat Day",
     meals: "Unlimited hostel BBQ & drinks",
   },
   {

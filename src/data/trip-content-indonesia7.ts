@@ -15,7 +15,7 @@ export const I7_SNAPSHOT = {
   to: "Kuta Lombok",
   countries: "Indonesia",
   blurb:
-    "Ready for the ultimate 7-day Indonesian sun-and-surf escape? Kick off your week on the vehicle-free island of Gili Trawangan for island bike tours, legendary boat parties, and crystal-clear snorkeling trips before heading over to Lombok to catch your first waves at surf camp.",
+    "Ready for the ultimate 7-day Indonesian sun-and-surf escape? Kick off your week on the vehicle-free island of Gili Trawangan for island bike tours, legendary boat days, and crystal-clear snorkeling trips before heading over to Lombok to catch your first waves at surf camp.",
 };
 
 export const I7_IS_THIS_FOR_ME = [
@@ -28,7 +28,7 @@ export const I7_IS_THIS_FOR_ME = [
 export const I7_HIGHLIGHTS: Highlight[] = [
   { title: "Three Turtles Snorkeling Trip", image: snorkeling },
   { title: "Mexican Family Dinner", image: mexican },
-  { title: "Mad Monkey Boat Party", image: boatParty },
+  { title: "Mad Monkey Boat Day", image: boatParty },
   { title: "Kuta Lombok Surf Camp", image: surfCamp },
   // Brief asks for this one right-justified so the staff and laptop stay in frame.
   { title: "Surf Video Analysis", image: videoAnalysis, position: "object-right" },
@@ -54,8 +54,8 @@ export const I7_ITINERARY: Day[] = [
     body: "Enjoy a chill morning to relax and explore the island at your own pace. Head back to Mad Monkey in the afternoon as the energy turns up for an epic Pool Party featuring a live DJ set.",
     activities: "Mad Monkey Foam Party with live DJ" },
   { label: "Day 3", place: "Gili Trawangan",
-    body: "Set sail for the iconic Mad Monkey Boat Party (2:00 PM – 6:00 PM). Dance, swim, and soak up the tropical vibes out on the water. Keep the night going back at the hostel with an unlimited BBQ feast and drinks.",
-    activities: "Mad Monkey Boat Party", meals: "Unlimited hostel BBQ & drinks" },
+    body: "Set sail for the iconic Mad Monkey Boat Day (2:00 PM – 6:00 PM). Dance, swim, and soak up the tropical vibes out on the water. Keep the night going back at the hostel with an unlimited BBQ feast and drinks.",
+    activities: "Mad Monkey Boat Day", meals: "Unlimited hostel BBQ & drinks" },
   { label: "Day 4", place: "Gili Trawangan → Kuta Lombok",
     body: "Dive into the turquoise ocean on the Three Turtles Snorkeling Trip (10:30 AM – 4:00 PM) to spot local marine life. Afterward, take a short boat transfer to mainland Lombok followed by a shuttle to Mad Monkey Kuta Lombok.",
     transport: "Boat & shuttle transfer to Kuta Lombok",
@@ -80,7 +80,7 @@ export const I7_FAQ_OVERRIDES: Record<string, string> = {
   "What's included?":
     "7 days across 2 destinations, all scheduled transport including the boat and private transfer from Gili T to Kuta Lombok, 24/7 local crew, a free pre-trip night, 4 breakfasts and 5 dinners, lots of free drinks, every activity in the itinerary, and dorm beds at Mad Monkey.",
   "What are the main highlights of this trip?":
-    "The Gili T Bucket List Bike Tour, the Mad Monkey Pool Party with live DJ, the Mad Monkey Boat Party, the unlimited hostel BBQ, the Three Turtles Snorkeling trip, the 3-day Kuta Lombok surf camp (pop-up practice, theory breakdown, daily ocean sessions, photo and video analysis), the optional morning run club, and Mad Monkey karaoke night and afternoon pool party.",
+    "The Gili T Bucket List Bike Tour, the Mad Monkey Pool Party with live DJ, the Mad Monkey Boat Day, the unlimited hostel BBQ, the Three Turtles Snorkeling trip, the 3-day Kuta Lombok surf camp (pop-up practice, theory breakdown, daily ocean sessions, photo and video analysis), the optional morning run club, and Mad Monkey karaoke night and afternoon pool party.",
   "What meals are included?": "4 breakfasts and 5 dinners, plus lots of free drinks.",
   "What are the modes of transportation?":
     "A private transfer to Kuta Lombok by land, and a short boat ride across from Gili T.",

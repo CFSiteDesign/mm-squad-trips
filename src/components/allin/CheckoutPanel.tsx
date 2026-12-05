@@ -8,6 +8,7 @@ import { dayLabel, tripEndDate } from "@/lib/trip-dates";
 import { tripNights } from "@/data/trips";
 import { type Checkout, type CheckoutFields, type CodeStatus } from "@/lib/use-checkout";
 import type { Trip, Departure } from "@/types/trip";
+import { ITINERARY_NOTE } from "@/data/itinerary-note";
 
 export function CheckoutPanel({ trip, departure, checkout, independent = false }: { trip: Trip; departure: Departure; checkout: Checkout; independent?: boolean }) {
   const { form, setField, spots, setSpots, maxSpots, submitting, codesPending, squadStatus, discountStatus, discountAmount, appliedDiscount, whatsappOptIn, setWhatsappOptIn, submit } = checkout;
@@ -118,6 +119,7 @@ export function CheckoutPanel({ trip, departure, checkout, independent = false }
         {pay.type === "full" && (
           <p className="mt-2 text-[11px] text-mm-black/60">Departures inside 7 days are paid in full — the deposit option isn't available this close to the date.</p>
         )}
+        <p className="mt-3 text-[12px] leading-snug text-mm-black/75">{ITINERARY_NOTE}</p>
         <label htmlFor="whatsapp-opt-in" className="mt-4 flex cursor-pointer items-start gap-3 border-[3px] border-mm-black bg-mm-bone p-3">
           <input
             id="whatsapp-opt-in"

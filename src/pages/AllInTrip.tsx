@@ -28,6 +28,7 @@ import { gtmClearEcommerce, gtmPushEvent } from "@/utils/gtmTracker";
 import { buildTripEcommerceItem, CONVERSION_TYPE_ALL_IN, markCheckoutEventOnce } from "@/utils/ecommerceDataLayer";
 import { HOME_SEO, TRIP_SEO } from "@/seo/site";
 import { usePageTitle } from "@/seo/use-page-title";
+import { ITINERARY_NOTE } from "@/data/itinerary-note";
 
 const SECTIONS = [
   { id: "overview", label: "OVERVIEW" },
@@ -391,6 +392,10 @@ export default function AllInTrip({ slug: slugProp, unlisted = false }: { slug?:
                 <p className="mt-1 text-sm leading-relaxed text-mm-black">{content.goodToKnow}</p>
               </div>
             )}
+            <div className="mt-6 border-[3px] border-mm-black bg-mm-bone p-4 shadow-mm-sm">
+              <p className="font-sticker text-[10px] tracking-[0.14em] text-mm-black">HEADS UP</p>
+              <p className="mt-1 text-sm font-semibold leading-relaxed text-mm-black">{ITINERARY_NOTE}</p>
+            </div>
           </section>
 
           {/* Reviews */}

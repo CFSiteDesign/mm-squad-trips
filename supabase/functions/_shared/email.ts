@@ -195,6 +195,11 @@ Mad Monkey Hostels · ALL IN Trips · Questions? ${contact}
 
 // ---------- Templates ----------
 
+// Kyle, 5 Dec 2026: also on the trip pages and the booking form
+// (src/data/itinerary-note.ts, kept word for word the same by its test).
+export const ITINERARY_NOTE =
+  "We always aim to make the experience as advertised, but travelling can be bumpy and sometimes the itinerary changes based on availability.";
+
 /** Creator-code perks block — prize draw + 2 free Loyalty nights (3-month validity). */
 export function creatorPerksBlock(creatorCode?: string | null): string {
   if (!creatorCode) return "";
@@ -254,6 +259,7 @@ export function bookingConfirmedEmail(v: {
 <p style="margin:0 0 12px 0">You're booked on <strong>{{tripName}}</strong> on <strong>{{departureDate}}</strong>. You're locked in.</p>
 {{creatorPerks}}
 ${balanceBlock}
+<p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</p>
 <p style="margin:0 0 20px 0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong> · <a href="{{bookingUrl}}" style="color:#0a0a0a">View booking</a></p>
 </td></tr>`,
     v as unknown as Record<string, string>,

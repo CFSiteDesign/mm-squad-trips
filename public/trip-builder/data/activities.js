@@ -175,7 +175,7 @@
   A('nusa-lembongan', 'sauna-gym-ice-bath', 'Sauna + ice bath', 'day', null, 'eve', '', 'chill');
 
   /* ---------------- GILI TRAWANGAN ---------------- */
-  A('gili-trawangan', 'gili-trawangan-boat-party', 'Boat party + BBQ + free flow', 'night', 33.55, 'eve', 'Wed Sat', 'party water', st({}));
+  A('gili-trawangan', 'gili-trawangan-boat-party', 'Boat day + BBQ + free flow', 'night', 33.55, 'eve', 'Wed Sat', 'party water', st({}));
   A('gili-trawangan', 'snorkeling-adventure', 'Snorkelling adventure (turtles)', 'day', 15.66, 'half', 'Tue Wed Fri Sat', 'water dive', st({}));
   A('gili-trawangan', 'snorkeling-mexican-family-dinner', 'Snorkel + Mexican family dinner', 'day', 25.16, 'half', 'Thu', 'water food');
   A('gili-trawangan', 'bbq-and-free-flow-dinner-gili-t', 'BBQ + free flow dinner', 'night', 19.57, 'eve', 'Wed Sat', 'party food');
