@@ -134,6 +134,13 @@
       "when": 1796353087268,
       "tag": "0018_booking_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796437699508,
+      "tag": "0019_gili_boat_day",
+      "breakpoints": true
     }
   ]
 }
