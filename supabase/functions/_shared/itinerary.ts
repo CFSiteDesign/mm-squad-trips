@@ -4,41 +4,16 @@
 // Only the team email uses this; guests never get it.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-export type ItineraryItem = { kind: string; text: string; note?: string };
-export type ItineraryDay = { title: string; plan?: string; items: ItineraryItem[] };
-export type TripItinerary = { edition: string; booked_before: string | null; source: string; start_weekday: number; days: ItineraryDay[] };
+import { dayDate, kindLabel, offWeekday, pickItinerary, utc, type TripItinerary } from "./itinerary-days.ts";
 
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const KIND: Record<string, string> = {
-  stay: "Stay", transfer: "Transfer", activity: "Activity", breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", drinks: "Drinks", other: "Note",
-};
+// The dates and the pick of the guest's version live in itinerary-days.ts, shared with the admin booking screen.
+export { dayDate, pickItinerary };
+export type { ItineraryDay, ItineraryItem, TripItinerary } from "./itinerary-days.ts";
+
 const LOAD_MS = 5000;
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-/** "2026-12-09" → a UTC date; anything else → null. */
-function utc(iso: string): Date | null {
-  const d = /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(`${iso.slice(0, 10)}T00:00:00Z`) : null;
-  return d && !isNaN(d.getTime()) ? d : null;
-}
-
-/** Day 1 is the departure date. "" when the date isn't known. */
-export function dayDate(departureDate: string, dayNumber: number): string {
-  const d = utc(departureDate);
-  if (!d) return "";
-  d.setUTCDate(d.getUTCDate() + dayNumber - 1);
-  return `${DOW[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-
-/** The version this guest bought: an older route if they booked before it changed, otherwise the one on sale. */
-export function pickItinerary(all: TripItinerary[], bookedAt: Date): TripItinerary | null {
-  const older = all
-    .filter((i) => i.booked_before && bookedAt.getTime() < Date.parse(i.booked_before))
-    .sort((a, b) => Date.parse(a.booked_before!) - Date.parse(b.booked_before!));
-  return older[0] ?? all.find((i) => !i.booked_before) ?? null;
-}
 
 /** The block for the email, as table rows. Everything is escaped here. */
 export function itineraryBlock(it: TripItinerary | null, departureDate: string): string {
@@ -47,12 +22,13 @@ export function itineraryBlock(it: TripItinerary | null, departureDate: string):
   if (!it?.days?.length) return wrap(`<p style="margin:0;color:#555">No day-by-day has been added for this trip yet.</p>`);
 
   const start = utc(departureDate);
-  const offDay = start && start.getUTCDay() !== it.start_weekday
-    ? `<p style="margin:0 0 10px 0;padding:8px 10px;border:2px solid #0a0a0a;background:#ff6600"><strong>Check the days:</strong> this trip starts on a ${DOW[start.getUTCDay()]}, but the itinerary is built for a ${DOW[it.start_weekday]} start.</p>`
+  const off = offWeekday(it, departureDate);
+  const offDay = off
+    ? `<p style="margin:0 0 10px 0;padding:8px 10px;border:2px solid #0a0a0a;background:#ff6600"><strong>Check the days:</strong> ${off.charAt(0).toLowerCase()}${off.slice(1)}</p>`
     : "";
   const rows = it.days.map((day, i) => {
     const lines = day.items.map((x) =>
-      `<tr><td width="72" style="padding:2px 8px 2px 0;vertical-align:top;font-size:12px;font-weight:700;color:#555">${esc(KIND[x.kind] ?? "Note")}</td><td style="padding:2px 0;vertical-align:top;font-size:14px">${esc(x.text)}${
+      `<tr><td width="72" style="padding:2px 8px 2px 0;vertical-align:top;font-size:12px;font-weight:700;color:#555">${esc(kindLabel(x.kind))}</td><td style="padding:2px 0;vertical-align:top;font-size:14px">${esc(x.text)}${
         x.note ? `<br><span style="font-size:12px;color:#555">${esc(x.note)}</span>` : ""}</td></tr>`).join("");
     return `<tr><td style="padding:8px 12px;background:#ccff01;border:1px solid #0a0a0a"><strong>Day ${i + 1}</strong>${
       start ? ` · <strong>${dayDate(departureDate, i + 1)}</strong>` : ""} · ${esc(day.title)}</td></tr>

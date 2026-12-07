@@ -3,6 +3,7 @@
 //   op = "list" | "create" | "update" | "delete"
 //   Cancelling (table "bookings"): "cancel-quote" | "cancel-booking" | "refund-get" | "refund-retry"
 //   Booking sheets (table "bookings"): "sheets-list" | "sheet-link-save" | "sheet-delete"
+//   Day-by-day (table "bookings"): "itinerary"
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { verifyAdminToken, adminAuthHeaderToken } from "../_shared/admin-auth.ts";
@@ -13,6 +14,7 @@ import { daysUntilDeparture, type RefundChoice, refundQuote, splitRefund } from 
 import { closeTrip, tripRefFromSession } from "../_shared/trip-builder-book.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
 import { driveLink, driveLinkKind, driveLinkProblem } from "../_shared/booking-sheets.ts";
+import { pickItinerary, type TripItinerary } from "../_shared/itinerary-days.ts";
 
 const TABLES = new Set([
   "trips",
@@ -163,6 +165,28 @@ Deno.serve(async (req) => {
       const stripe = stripeClient();
       if (!stripe) return jr({ error: "Stripe isn't set up" }, 503);
       return jr({ ok: true, refund: await sendRefund(stripe, sb, rec as unknown as RefundRecord) });
+    }
+
+    // The guest's day-by-day on the booking (Reden, 6 Dec 2026): the same version and days as the team's new-booking
+    // email, so reservations can share it in the property group chats. Read only; the admin page puts the dates on.
+    if (op === "itinerary") {
+      if (table !== "bookings") return jr({ error: "Itineraries belong to bookings" }, 400);
+      if (!body.id) return jr({ error: "id required" }, 400);
+      const { data: b, error } = await sb.from("bookings")
+        .select("id,created_at,trips(slug,name),departures(departure_date)")
+        .eq("id", body.id).maybeSingle();
+      if (error) return jr({ error: error.message }, 400);
+      if (!b) return jr({ error: "Booking not found" }, 404);
+      const row = b as unknown as { created_at: string | null; trips: { slug: string | null; name: string | null } | null; departures: { departure_date: string | null } | null };
+      const slug = row.trips?.slug ?? null;
+      let itinerary: TripItinerary | null = null;
+      if (slug) {
+        const { data: its, error: itErr } = await sb.from("trip_itineraries").select("edition,booked_before,source,start_weekday,days").eq("trip_slug", slug);
+        if (itErr) return jr({ error: itErr.message }, 400);
+        const bookedAt = row.created_at ? new Date(row.created_at) : new Date();
+        itinerary = pickItinerary((its ?? []) as TripItinerary[], isNaN(bookedAt.getTime()) ? new Date() : bookedAt);
+      }
+      return jr({ trip_name: row.trips?.name ?? null, departure_date: row.departures?.departure_date ?? null, itinerary });
     }
 
     // Booking sheets (Charlie, 24 Nov 2026; Drive links since 26 Nov): revenue attach the

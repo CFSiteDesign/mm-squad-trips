@@ -1,6 +1,6 @@
 // Fake data used ONLY by /adminpreview so the layout can be reviewed without a login.
 // Nothing here touches the real database.
-import type { AdminTable, BookingSheet, CancelQuote } from "@/lib/admin";
+import type { AdminTable, BookingItinerary, BookingSheet, CancelQuote } from "@/lib/admin";
 import { daysUntilDeparture, type PaymentOnCard, refundQuote } from "../../supabase/functions/_shared/refund-policy";
 import type { SquadAdminData } from "@/lib/squad";
 
@@ -239,5 +239,43 @@ export function previewCancelQuote(id: string): CancelQuote {
       payments, spots, paymentType: String(row?.payment_type ?? ""), savedCardOnly: false, daysToGo: daysUntilDeparture(departureDate, new Date()),
       departureCancelled: dep?.status === "cancelled", smallCrewNotice: !!row?.underfill_notice_sent_at,
     }),
+  };
+}
+
+/**
+ * /adminpreview: a made-up day-by-day so the itinerary screen can be reviewed. The real days are the team's sheets in
+ * trip_itineraries and never go in this public repo. Cambodia has none, to show that state; Indonesia 7 Day is built
+ * for another weekday, to show the warning.
+ */
+export function previewItinerary(id: string): BookingItinerary {
+  const row = [...nearBookings, ...bookings].find((b) => b.id === id) as Record<string, unknown> | undefined;
+  const trip = trips.find((t) => t.id === row?.trip_id);
+  const dep = [...departures, ...nearDepartures].find((d) => d.id === row?.departure_id) as Record<string, unknown> | undefined;
+  const departureDate = (dep?.departure_date as string | undefined) ?? null;
+  const base = { trip_name: trip?.name ?? null, departure_date: departureDate };
+  if (!trip || trip.slug === "cambodia") return { ...base, itinerary: null };
+  const weekday = departureDate ? new Date(`${departureDate}T00:00:00Z`).getUTCDay() : 0;
+  return {
+    ...base,
+    itinerary: {
+      edition: "", booked_before: null, source: "DEMO ITINERARY SHEET",
+      start_weekday: trip.slug === "indonesia-7" ? (weekday + 1) % 7 : weekday,
+      days: [
+        { title: "Welcome night", plan: "Arrive at the hostel, meet the crew, family dinner.", items: [
+          { kind: "dinner", text: "Family dinner + 2 drinks each", note: "Solo guest: a $20 bar tab instead." },
+          { kind: "stay", text: "Demo hostel, 8-bed dorm" },
+        ] },
+        { title: "Big day out", plan: "Full-day tour, back for sunset.", items: [
+          { kind: "activity", text: "Demo day tour (meet at reception 8:00 AM)" },
+          { kind: "lunch", text: "Included in the tour" },
+          { kind: "stay", text: "Demo hostel, 8-bed dorm" },
+        ] },
+        { title: "On the move", items: [
+          { kind: "transfer", text: "Demo hostel to the next stop, bus (meet 1:30 PM)" },
+          { kind: "stay", text: "Second demo hostel, 6-bed dorm" },
+        ] },
+        { title: "Farewell", plan: "Breakfast and goodbyes.", items: [{ kind: "breakfast", text: "Included" }] },
+      ],
+    },
   };
 }

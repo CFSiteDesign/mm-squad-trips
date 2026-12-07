@@ -1,6 +1,7 @@
 // Thin client for the admin-api edge function. Token-gated.
 import { supabase } from "@/integrations/supabase/client";
 import type { RefundChoice, RefundQuote } from "../../supabase/functions/_shared/refund-policy";
+import type { TripItinerary } from "../../supabase/functions/_shared/itinerary-days";
 
 const TOKEN_KEY = "mm_admin_token";
 
@@ -77,6 +78,8 @@ export type AdminTable = "trips" | "departures" | "pricing_calendar" | "discount
 export type { RefundChoice };
 export type CancelQuote = { departureDate: string | null; quote: RefundQuote | null; blocked: string | null };
 export type RefundResult = { status: "sent" | "failed" | "busy"; cents: number; error: string | null };
+/** The guest's day-by-day: the version they bought, undated (the page dates it from departure_date). */
+export type BookingItinerary = { trip_name: string | null; departure_date: string | null; itinerary: TripItinerary | null };
 export type BookingRefund = { choice: RefundChoice; amount_cents: number; refunded_cents: number; status: "none" | "waiting" | "sending" | "sent" | "failed"; last_error: string | null };
 
 export const adminApi = {
@@ -106,6 +109,14 @@ export const adminApi = {
   },
   retryRefund: (id: string) =>
     call<{ ok: true; refund: RefundResult }>({ table: "bookings", op: "refund-retry", id }),
+  /** The guest's day-by-day, the same version the team's new-booking email shows (Reden, 6 Dec 2026). Read only. */
+  itinerary: async (id: string): Promise<BookingItinerary> => {
+    if (isAdminPreview()) {
+      const { previewItinerary } = await import("@/lib/adminPreviewData");
+      return previewItinerary(id);
+    }
+    return call<BookingItinerary>({ table: "bookings", op: "itinerary", id });
+  },
 };
 
 // Booking sheets (Charlie, 24 Nov 2026; Drive links since 26 Nov): revenue attach the

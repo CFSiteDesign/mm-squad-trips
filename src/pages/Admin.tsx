@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, Copy, Paperclip, ExternalLink, Trash2 } from "lucide-react";
+import { RefreshCw, Copy, Paperclip, ExternalLink, Trash2, CalendarDays } from "lucide-react";
 import { adminLogin, adminApi, bookingSheets, driveLink, driveLinkProblem, type BookingSheet, addCompBooking, queueMmkReminder, backfillMmkReminders, listMmkReminderJobs, getAdminToken, setAdminToken, setAdminPreview, type AdminTable, type MmkQueueJob } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { AdminWalkthrough } from "@/components/admin/AdminWalkthrough";
 import SquadAdmin, { clearSquadCache } from "./SquadAdmin";
 import TripBuilderAdmin from "@/components/admin/TripBuilderAdmin";
 import { CancelBookingDialog, RefundLine } from "@/components/admin/CancelBookingDialog";
+import { BookingItineraryDialog } from "@/components/admin/BookingItineraryDialog";
 
 type TravelerInfo = {
   role: string;
@@ -480,6 +481,8 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
   // Bookings only: the booking sheets (Excel booking endorsement) per booking ref.
   const [sheets, setSheets] = useState<BookingSheet[]>(() => sheetsCache ?? []);
   const [sheetsFor, setSheetsFor] = useState<Row | null>(null);
+  // Bookings only: the guest's day-by-day (Reden, 6 Dec 2026), always for the lead booker's row.
+  const [itineraryFor, setItineraryFor] = useState<Row | null>(null);
   const sheetsByRef = useMemo(() => {
     const m: Record<string, BookingSheet[]> = {};
     for (const sh of sheets) (m[sh.booking_ref] ??= []).push(sh);
@@ -819,6 +822,16 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
                             </button>
                           );
                         })() : null}
+                        {isBookings && c.key === "booking_ref" && r.booking_ref ? (
+                          <button
+                            onClick={() => setItineraryFor(leadRowOf(r))}
+                            className="mr-2 inline-flex items-center rounded-sm border-[1.5px] border-mm-black bg-mm-bone px-1 py-0.5 align-middle leading-none text-mm-black hover:bg-mm-pink hover:text-mm-bone"
+                            title="Day-by-day itinerary, to copy into the group chat"
+                            aria-label={`Day-by-day itinerary for ${String(r.booking_ref)}`}
+                          >
+                            <CalendarDays size={12} className="shrink-0" />
+                          </button>
+                        ) : null}
                         {c.key === "stripe_customer_id" && display ? (
                           <button
                             onClick={() => { navigator.clipboard.writeText(display); toast.success("Copied customer ID"); }}
@@ -839,7 +852,10 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
                   })}
                   <td className="px-3 py-2 text-right">
                     {table === "bookings" && (
-                      <button onClick={() => setJourneyFor(leadRowOf(r))} className="mr-3 font-bold underline">journey</button>
+                      <>
+                        <button onClick={() => setJourneyFor(leadRowOf(r))} className="mr-3 font-bold underline">journey</button>
+                        <button onClick={() => setItineraryFor(leadRowOf(r))} className="mr-3 font-bold underline">itinerary</button>
+                      </>
                     )}
                     <button onClick={() => setEditing(r)} className="mr-3 underline">edit</button>
                     <button onClick={() => handleDelete(String(r.id))} className="text-red-600 underline">del</button>
@@ -871,6 +887,17 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
           onAdded={(sh) => updateSheets([sh, ...sheets])}
           onRemoved={(id) => updateSheets(sheets.filter((x) => x.id !== id))}
           onClose={() => setSheetsFor(null)}
+        />
+      )}
+
+      {itineraryFor && (
+        <BookingItineraryDialog
+          booking={itineraryFor}
+          names={(() => {
+            const gid = itineraryFor.group_id ? String(itineraryFor.group_id) : "";
+            return (gid && groupMembersMap[gid]) || String(itineraryFor.lead_name ?? "");
+          })()}
+          onClose={() => setItineraryFor(null)}
         />
       )}
 
