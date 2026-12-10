@@ -3,9 +3,10 @@
 // toBookList and allInPaidPerSpot are pure and covered by trip-builder-book.test.ts.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { cancelBookingValues } from "./booking-cancel.ts";
-import { bookingOpsNotificationEmail, OPS_NOTIFY_EMAILS, opsCcForTrip, sendEmail } from "./email.ts";
+import { bookingConfirmedEmail, bookingOpsNotificationEmail, countryForSlug, OPS_NOTIFY_EMAILS, opsCcForTrip, sendEmail, tripCountdownEmail } from "./email.ts";
 import { loadItineraryBlock } from "./itinerary.ts";
-import { readSummary, type Stop, type Summary } from "./trip-builder-crew.ts";
+import { tripCountryFromSlug, tripFinalDetails } from "./trip-details.ts";
+import { guestTripUrl, readSummary, signGuestKey, type Stop, type Summary } from "./trip-builder-crew.ts";
 import { addDays, cancelUnpaid, type Item, paidSoFar, readSchedule } from "./trip-builder-pay.ts";
 
 export type ToBookItem = { key: string; kind: "allin" | "bed" | "tour" | "travel"; text: string };
@@ -96,7 +97,7 @@ export async function syncAllInBookings(sb: SupabaseClient, row: Row): Promise<A
         results.push({ key, name: s.name, added: true, already: true });
         continue;
       }
-      const { data: trip } = await sb.from("trips").select("id,name").eq("slug", slug).maybeSingle();
+      const { data: trip } = await sb.from("trips").select("id,name,days").eq("slug", slug).maybeSingle();
       if (!trip) { say(`There is no ALL IN trip "${slug}" on the site.`); continue; }
       const { data: dep } = await sb.from("departures").select("id,departure_code,spots_remaining,total_spots,status").eq("trip_id", trip.id).eq("departure_date", s.from).maybeSingle();
       if (!dep) { say(`There is no departure on ${day(s.from)}.`); continue; }
@@ -123,11 +124,80 @@ export async function syncAllInBookings(sb: SupabaseClient, row: Row): Promise<A
       });
       const cc = opsCcForTrip(s.name, slug);
       await sendEmail({ to: OPS_NOTIFY_EMAILS, cc: cc.length ? cc : undefined, subject: ops.subject, html: ops.html, templateName: "booking_ops_notification" }).catch((e) => console.warn("trip builder ALL IN ops email failed", e));
+
+      if (guest) {
+        const owed = items.some((it) => it.status === "pending" || it.status === "failed") || !fullyPaid;
+        await sendGuestAllInEmails(sb, {
+          ref, slug, sessionId, guest, start: s.from, people, owed,
+          firstName: String(row.name ?? "").trim().split(" ")[0] || "traveler",
+          tripName: String(trip.name ?? s.name), tripDays: Number(trip.days) || 0,
+        });
+      }
     } catch (e) {
       say(`Couldn't add it: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return results;
+}
+
+/**
+ * How many days until an ALL IN starts, when that is 0 to 7 days away: close enough that its countdown email should go now.
+ * Further out (or already started) gives null and the daily countdown run takes care of it.
+ */
+export function countdownDaysNow(startIso: string, now = new Date()): number | null {
+  const start = Date.parse(`${startIso}T00:00:00Z`);
+  if (Number.isNaN(start)) return null;
+  const days = Math.round((start - Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  return days >= 0 && days <= 7 ? days : null;
+}
+
+const usDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * The guest emails an ALL IN checkout sends, for an ALL IN that came in through the trip builder (Charlie, 10 Dec 2026, after Famke got neither):
+ * "You're confirmed", then the countdown with the final details straight away if the trip starts within 7 days. The daily countdown run only
+ * looks 4 to 6 days ahead, so a late add slipped past it. Both are stamped like the checkout's, so the daily run never sends the countdown twice.
+ * Only called when the booking is first added. Never throws: the booking is already in.
+ */
+async function sendGuestAllInEmails(sb: SupabaseClient, a: {
+  ref: string; slug: string; sessionId: string; guest: string; start: string; people: number; owed: boolean; firstName: string; tripName: string; tripDays: number;
+}) {
+  const stamp: Record<string, string> = {};
+  try {
+    const confirmed = bookingConfirmedEmail({
+      firstName: a.firstName, tripCountry: countryForSlug(a.slug) || "your trip", tripName: a.tripName, departureDate: a.start, spots: a.people,
+      balanceAmount: "", balanceDueDate: "", payBalanceUrl: "", bookingRef: a.ref,
+      // Their trip builder page: the ALL IN "view booking" page looks the booking up in Stripe, which a trip builder booking isn't.
+      bookingUrl: guestTripUrl(null, a.ref, await signGuestKey(a.ref).catch(() => undefined)),
+      hasBalance: a.owed, tripBuilderRef: a.ref,
+    });
+    await sendEmail({ to: a.guest, subject: confirmed.subject, html: confirmed.html, templateName: "booking_confirmed" });
+    stamp.trip_confirmed_notified_at = new Date().toISOString();
+  } catch (e) {
+    console.warn("trip builder ALL IN confirmation email failed", e);
+  }
+
+  const daysToGo = countdownDaysNow(a.start);
+  if (daysToGo !== null) {
+    try {
+      const country = countryForSlug(a.slug);
+      const details = tripFinalDetails(a.slug);
+      // The same countdown the daily run sends to a paid ALL IN guest. What's left on a trip builder plan is chased by that plan, not here.
+      const countdown = tripCountdownEmail({
+        firstName: a.firstName, tripCountry: tripCountryFromSlug(a.slug), tripName: a.tripDays && country ? `${a.tripDays}-day ${country}` : country || "your trip",
+        departureDate: usDate(a.start), daysToGo, bookingRef: a.ref, finalDetailsHtml: details.finalDetailsHtml, whatsappUrl: details.whatsappUrl,
+      });
+      await sendEmail({ to: a.guest, subject: countdown.subject, html: countdown.html, templateName: "trip_countdown_7d" });
+      stamp.reminder_7d_sent_at = new Date().toISOString();
+    } catch (e) {
+      // No stamp: if it's 4 to 6 days out, the daily run still sends it.
+      console.warn("trip builder ALL IN countdown email failed", e);
+    }
+  }
+  if (Object.keys(stamp).length) {
+    const { error } = await sb.from("bookings").update(stamp).eq("stripe_session_id", a.sessionId);
+    if (error) console.warn("trip builder ALL IN email stamp failed", error.message);
+  }
 }
 
 /**

@@ -95,13 +95,17 @@ export function Booking({ trip }: { trip: Trip }) {
 
   const toAdvisor = () => advisorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
 
-  const DateRow = ({ d }: { d: Departure }) => {
+  // A plain render function, NOT a component. Declared inside Booking as
+  // <DateRow />, every keystroke in the form gave React a brand new component
+  // type, so it rebuilt the row and its checkout form and the box lost focus
+  // after each character (dates picked from this list only).
+  const dateRow = (d: Departure) => {
     // No capacity (Charlie, 23 Nov 2026): a date only closes when admin (or the Black Friday cap) turns bookable off.
     const soldOut = !d.bookable;
     const open = chosen?.id === d.id;
     const pay = paymentLine(d.date, 1, d.price, trip.slug);
     return (
-      <div className="border-[3px] border-mm-black bg-mm-bone">
+      <div key={d.id} className="border-[3px] border-mm-black bg-mm-bone">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <div className="min-w-[104px]">
             <p className="font-sans text-[10px] font-bold uppercase tracking-[0.08em] text-mm-black/50">Start date</p>
@@ -221,7 +225,7 @@ export function Booking({ trip }: { trip: Trip }) {
 
       {/* Every other week. Choosing one opens the form directly underneath it. */}
       <div className="space-y-2 p-4 md:p-6">
-        {rows.map((d) => <DateRow key={d.id} d={d} />)}
+        {rows.map((d) => dateRow(d))}
         {rows.length === 0 && next && (
           <p className="py-2 text-sm text-mm-black/60">
             The next departure above is the only one left this month.

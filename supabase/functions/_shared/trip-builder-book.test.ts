@@ -1,7 +1,7 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
-import { allInPaidPerSpot, allInSessionForKey, allInSlug, movedTrip, toBookList, tripRefFromSession } from "./trip-builder-book.ts";
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { allInPaidPerSpot, allInSessionForKey, allInSlug, countdownDaysNow, movedTrip, toBookList, tripRefFromSession } from "./trip-builder-book.ts";
 import { readSummary } from "./trip-builder-crew.ts";
-import { tripBuilderConfirmedEmail, tripBuilderDatesMovedEmail, tripBuilderToBookBlock } from "./email.ts";
+import { bookingConfirmedEmail, tripBuilderConfirmedEmail, tripBuilderDatesMovedEmail, tripBuilderToBookBlock } from "./email.ts";
 
 // Famke's trip, MM-25Y4TL, as the builder sent it.
 const famke = readSummary({ summary: {
@@ -138,4 +138,32 @@ Deno.test("the guest hears their new dates, and their next payment only if there
   const base = { firstName: "Sam", ref: "MM-25Y4TL", route: "Hanoi", startDate: "Wed 2 Dec 2026", statusUrl: "https://example.com" };
   assert(tripBuilderDatesMovedEmail({ ...base, nextAmount: "$828", nextDue: "Wed 25 Nov 2026" }).html.includes("$828"));
   assert(!tripBuilderDatesMovedEmail({ ...base, nextAmount: "", nextDue: "" }).html.includes("next payment"));
+});
+
+// 10 Dec 2026: Famke went into the ALL IN bookings at 14:08 UTC on 21 Nov, 4 days out, just after the daily countdown run,
+// and got neither the ALL IN confirmation nor the countdown. Both now go when a trip builder ALL IN is added.
+Deno.test("the countdown goes straight away when the ALL IN starts 0 to 7 days from now", () => {
+  const at = new Date("2026-11-21T14:08:54Z");
+  assertEquals(countdownDaysNow("2026-11-25", at), 4);
+  assertEquals(countdownDaysNow("2026-11-21", at), 0);
+  assertEquals(countdownDaysNow("2026-11-28", at), 7);
+  assertEquals(countdownDaysNow("2026-11-29", at), null);   // the daily run sends it later
+  assertEquals(countdownDaysNow("2026-11-20", at), null);   // already started
+  assertEquals(countdownDaysNow("", at), null);
+});
+
+Deno.test("a trip builder guest's ALL IN confirmation points at their plan, never an ALL IN pay link", () => {
+  const base = {
+    firstName: "Famke", tripCountry: "Vietnam", tripName: "Vietnam Ultimate", departureDate: "2026-11-25", spots: 1,
+    balanceAmount: "", balanceDueDate: "", payBalanceUrl: "", bookingRef: "MM-25Y4TL", bookingUrl: "https://example.com/trip", tripBuilderRef: "MM-25Y4TL",
+  };
+  const owed = bookingConfirmedEmail({ ...base, hasBalance: true }).html;
+  assertStringIncludes(owed, "Your remaining payments stay on your trip builder plan, <strong>MM-25Y4TL</strong>");
+  assert(!owed.includes("Pay balance now"));
+  const paid = bookingConfirmedEmail({ ...base, hasBalance: false }).html;
+  assertStringIncludes(paid, "You're paid in full");
+  assert(!paid.includes("trip builder plan"));
+  // An ordinary ALL IN checkout is unchanged.
+  const { tripBuilderRef: _, ...plain } = base;
+  assertStringIncludes(bookingConfirmedEmail({ ...plain, hasBalance: true, payBalanceUrl: "https://example.com/pay" }).html, "Pay balance now");
 });

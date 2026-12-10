@@ -237,8 +237,12 @@ export function bookingConfirmedEmail(v: {
   creatorCode?: string | null;
   /** Black Friday $0 deposit: the card was saved and nothing was taken. */
   nothingChargedToday?: boolean;
+  /** An ALL IN booked through the trip builder (10 Dec 2026): anything still owed is on that trip's own payment plan, so there's no ALL IN balance or pay link. */
+  tripBuilderRef?: string;
 }): { subject: string; html: string } {
-  const balanceBlock = v.hasBalance
+  const balanceBlock = v.tripBuilderRef && v.hasBalance
+    ? `<p style="margin:0 0 16px 0">Your remaining payments stay on your trip builder plan, <strong>${escapeHtml(v.tripBuilderRef)}</strong>. Nothing changes there.</p>`
+    : v.hasBalance
     ? `${v.nothingChargedToday ? `<p style="margin:0 0 12px 0">Nothing has been charged today. Your card is saved for the payment below. If you cancel before it's charged, you owe nothing. Once it's charged, our normal refund policy applies. <a href="${SALE_TERMS_URL}" style="color:#0a0a0a">Black Friday terms and conditions</a>.</p>
 ` : ""}<p style="margin:0 0 12px 0"><strong>Balance to settle:</strong></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #0a0a0a;margin:0 0 16px 0">
