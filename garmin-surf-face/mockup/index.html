@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surf and fitness watch face mock-up</title>
+<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and surf-height states, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1315);--ink:light-dark(#0f1a1d,#e4eced);--mut:light-dark(#4b5a5f,#a3b3b7);--band:light-dark(#0b4f57,#0a343a);--bink:#f2fbfc;--bmut:#bfdde1;--aqua:#2bd9ea;--line:light-dark(#d8e1e2,#24363c);--link:light-dark(#08636c,#62e2ee);--chip:light-dark(#eef4f4,#13262b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+.band{background:var(--band);color:var(--bink);padding:28px 16px 36px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0 0 8px}
+.lede{color:var(--bmut);margin:0 0 20px;max-width:68ch}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-bottom:8px}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp>span{font-size:13px;color:var(--bmut)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #3d7c84;background:transparent;color:var(--bink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#062a2f}
+.seg button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
+details.cal{margin-top:6px}
+details.cal summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;width:max-content;max-width:100%}
+.calbox{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;padding:10px 0 4px}
+.calbox label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--bmut)}
+.calbox select,.calbox input[type=range]{font:16px Barlow,sans-serif;min-height:44px}
+.calbox select{background:#0e3d44;color:var(--bink);border:1px solid #3d7c84;border-radius:8px;padding:0 10px}
+.card{border:2px dashed var(--aqua);border-radius:8px;display:grid;place-items:center;color:var(--bmut);font-size:13px;text-align:center}
+#stage{margin-top:14px;overflow-x:auto}
+#watch{display:block;margin:0 auto}
+#legend{margin:10px 0 0;padding-left:22px;color:var(--bmut);font-size:15px}
+#legend b{color:var(--bink)}
+.note{font-size:14px;color:var(--bmut);margin:10px 0 0}
+main{padding:8px 16px 56px}
+h2{font:700 30px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:40px 0 6px}
+main p{max-width:72ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td:first-child{font-weight:600}
+.st{display:inline-block;white-space:normal;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;background:var(--chip)}
+.st.ok::before{content:"✓ "}.st.test::before{content:"? "}.st.no::before{content:"✕ "}
+.st.ok{color:light-dark(#0b6b3a,#7fe0a8)}.st.test{color:light-dark(#8a5300,#ffc26b)}.st.no{color:light-dark(#9d1c1c,#ff9b9b)}
+ul.tight{padding-left:20px;max-width:76ch}ul.tight li{margin:6px 0}
+.src{font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:500}.stack td:empty{display:none}}
+body.render{background:#000;margin:0}
+body.render>*{display:none}
+body.render #solo{display:block}
+#solo{display:none}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Surf and fitness face for Instinct 3 AMOLED</h1>
+<p class="lede">This is the recommended layout for your 50 mm case at actual size. Pick a state, match the scale to your screen once, then hold your wrist next to it. The values are samples.</p>
+<div class="ctl">
+<div class="grp"><span id="l-state">State</span><div class="seg" role="group" aria-labelledby="l-state" id="g-state"></div></div>
+<div class="grp"><span id="l-layout">Layout</span><div class="seg" role="group" aria-labelledby="l-layout" id="g-layout"></div></div>
+<div class="grp"><span id="l-size">Case</span><div class="seg" role="group" aria-labelledby="l-size" id="g-size"></div></div>
+<div class="grp"><span id="l-zoom">Scale</span><div class="seg" role="group" aria-labelledby="l-zoom" id="g-zoom"></div></div>
+</div>
+<details class="cal" id="cal">
+<summary>Calibrate actual size</summary>
+<div class="calbox">
+<label for="preset">Screen<select id="preset">
+<option value="5.0">MacBook Pro or Air, default display scaling</option>
+<option value="6.0">iPhone (recent models)</option>
+<option value="3.78">Browser default (96 dpi)</option>
+<option value="custom">Matched with a card</option>
+</select></label>
+<label for="pxmm">Fine-tune: <span id="pxmmv"></span><input id="pxmm" type="range" min="2.5" max="9" step="0.02"></label>
+<div class="card" id="card">Hold a bank card here.<br>Drag until the edges match.</div>
+</div>
+</details>
+<div id="stage"><svg id="watch" role="img" aria-label="Watch face mock-up"></svg></div>
+<ol id="legend" hidden></ol>
+<p class="note" id="snote"></p>
+</div>
+</header>
+
+<main class="wrap">
+<h2>Where each field comes from</h2>
+<p>Garmin's own fitness fields are documented for watch faces. Dawn Patrol's forecast is not confirmed as readable by a third-party face, and the probe build is the first test. Stormglass is the fallback with documented swell and tide data.</p>
+<div class="scroll"><table class="stack" id="fields"><thead><tr><th>Field</th><th>Source on the watch</th><th>Subscription</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Type sizes at real scale</h2>
+<p>Cap heights are measured from the mock-up font (Barlow Condensed) and converted using each screen's pixel density: 390 px across 30.5 mm on the 45 mm case, and 416 px across 33.0 mm on the 50 mm.</p>
+<div class="scroll"><table id="sizes"><thead><tr><th>Element</th><th>Font px 45 / 50</th><th>Cap, 45 mm</th><th>Cap, 50 mm</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Reading the face</h2>
+<ul class="tight">
+<li><b>Tide without colour.</b> The tide arrow points up when the tide is rising and down when it is falling, and the word after it names the next turn. A rising tide always reads "▲ HIGH" and a falling tide reads "▼ LOW".</li>
+<li><b>Dashes mean missing data.</b> A missing swell reads "— ft", never "0.0 ft", so it can't be mistaken for flat surf.</li>
+<li><b>Age, not just source.</b> The middle of the line under the swell names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
+<li><b>Sunrise and sunset</b> read left to right along the bottom in layout B ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
+<li><b>Steps sideways (layout B)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
+<li><b>SURF and SWELL are different numbers.</b> SURF is the breaking-wave height at the spot, from a Surfline-based forecast. SWELL is offshore swell from a wave model. The face only shows SURF when the source really provides it.</li>
+<li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
+<li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
+</ul>
+<p class="src">Sample values: 09:24, 8,412 of 10,000 steps, 72 bpm, 1,486 total kcal, tide rising to high at 10:42, swell 3.2 ft at 14 s from SSW, Stormglass forecast fetched 25 minutes ago, sunrise 05:54 and sunset 18:32 (Playgrounds, mid-December).</p>
+</main>
+
+<div id="solo"></div>
+
+<script>
+{
+const DEV = {45:{caseMm:45, dispMm:30.48, px:390}, 50:{caseMm:50, dispMm:33.02, px:416}};
+const ACC = '#2bd9ea', W = '#ffffff', G = '#9aa6ab', TRACK = '#2a3337', AOD = '#cfd6d8';
+const FF = '"Barlow Condensed","Arial Narrow",sans-serif';
+const STATES = [
+  ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Surf height']
+];
+const NOTES = {
+  normal:'Stormglass fallback: offshore swell, tide from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch for the spot. Layout B is recommended; A is the alternative you suggested.',
+  aod:'Always-on: time and tide only, thin type, layout shifted a few pixels every minute. Measured lit pixels: about LIT of the screen.',
+  offline:'Phone disconnected for 3 hours: the cached forecast for this hour stays visible with its age and a phone-off mark.',
+  nodata:'Before the first forecast arrives, or when the cache has run out: dashes, never zeros.',
+  surf:'Only if Dawn Patrol publishes a readable surf height: SURF is breaking-wave height at the break (Surfline via Dawn Patrol).'
+};
+const LIT = {45:'6%', 50:'6%'};
+const S = {state:'normal', layout:'B', size:50, zoom:1, pxmm:5.0};
+try{const v=parseFloat(localStorage.getItem('sfwf-pxmm'));if(v>2&&v<10)S.pxmm=v;}catch(e){}
+
+const cx2d = document.createElement('canvas').getContext('2d');
+const tw = (t,size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; return cx2d.measureText(t).width; };
+const capH = (size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; const m = cx2d.measureText('H0'); return m.actualBoundingBoxAscent || size*0.7; };
+
+/* icons, drawn in a local box, placed with translate */
+const ico = {
+  up:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M13 0 L26 17 L0 17 Z" fill="${c}"/><path d="M0 26 q6.5 -6 13 0 t13 0" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></g>`,
+  down:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M0 0 L26 0 L13 17 Z" fill="${c}"/><path d="M0 26 q6.5 -6 13 0 t13 0" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></g>`,
+  steps:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M1 16 L1 9 Q1 6.5 3.4 6.5 L7.2 6.5 L9.4 2.6 L12.6 2.6 Q13.6 7.4 18 9.2 Q21 10.4 21 13 L21 16 Z" fill="${c}"/></g>`,
+  heart:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M9 16 L1.6 8.6 A4.3 4.3 0 0 1 9 2.9 A4.3 4.3 0 0 1 16.4 8.6 Z" fill="${c}"/></g>`,
+  flame:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M8.6 0 C9.2 3.6 13.8 6.4 14.6 10.6 C15.4 15 12.2 18.6 7.6 18.6 C3 18.6 0.2 15.4 0.9 11.4 C1.4 8.6 3.2 7.2 4 4.6 C5.3 6.2 5.8 7.8 5.4 9.6 C7.8 7.6 9.2 4.4 8.6 0 Z" fill="${c}"/><path d="M7.8 10 C8.8 11.8 10.4 12.8 10.4 14.8 A2.8 2.8 0 0 1 4.8 14.8 C4.8 13.2 6.6 12.2 7.8 10 Z" fill="#000"/></g>`,
+  sunUp:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 9.5 V1.5 M9 4.5 L12 1.5 L15 4.5"/></g>`,
+  sunDown:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 1.5 V9.5 M9 6.5 L12 9.5 L15 6.5"/></g>`,
+  sun:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 16 H27"/><path d="M7.5 16 A6.5 6.5 0 0 1 20.5 16 Z" fill="${c}" stroke="none"/><path d="M2.6 10.6 L5 11.8 M25.4 10.6 L23 11.8 M6.6 4.8 L8.3 6.6 M21.4 4.8 L19.7 6.6 M14 0.8 V3.6"/></g>`,
+  phoneOff:(x,y,c)=>`<g transform="translate(${x} ${y})" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="1.5" width="10" height="16" rx="2.2"/><path d="M7.5 14.2 L10.5 14.2"/><path d="M1 1 L17 18.5" stroke="#000" stroke-width="5"/><path d="M1 1 L17 18.5"/></g>`
+};
+
+function txt(x,y,t,size,wt,fill,anchor='middle',extra=''){
+  return `<text x="${x}" y="${y}" font-family='${FF}' font-size="${size}" font-weight="${wt}" fill="${fill}" text-anchor="${anchor}" ${extra}>${t}</text>`;
+}
+/* a row of [text,size,weight,fill] or {icon,w,h,c} pieces centred on x */
+function row(x,y,parts,gap=6){
+  const ws = parts.map(p=>p.icon? p.w : tw(p[0],p[1],p[2]));
+  let total = ws.reduce((a,b)=>a+b,0) + gap*(parts.length-1);
+  let cur = x - total/2, out = '';
+  parts.forEach((p,i)=>{
+    if(p.icon) out += ico[p.icon](cur, y - p.h, p.c);
+    else out += txt(cur, y, p[0], p[1], p[2], p[3], 'start', p[4]||'');
+    cur += ws[i] + gap;
+  });
+  return {svg:out, w:total};
+}
+
+const L = {spot:60, tide:103, time:220, swell:255, status:279, lab:304, num:338, bar:345, bot:370};
+const TX = 205;          /* time, swell and status sit a little right of centre, clear of the side strip */
+const STRIP = {x:45, y:200};
+const COLX = [118,195,272];
+
+function arcPath(r, a0, a1){
+  const p = a => [195 + r*Math.cos(a*Math.PI/180), 195 - r*Math.sin(a*Math.PI/180)];
+  const [x0,y0] = p(a0), [x1,y1] = p(a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+function sideways(parts, gap){
+  const r = row(0, 0, parts, gap);
+  return {svg:`<g transform="translate(${STRIP.x} ${STRIP.y}) rotate(-90)">${r.svg}</g>`, w:r.w};
+}
+
+function face(state, layout){
+  const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
+    sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false};
+  if(state==='surf'){d.surf='2–3'; d.src='DP';}
+  if(state==='offline'){d.off=true; d.age='3h';}
+  if(state==='nodata'){d.next=null; d.sw=null; d.src=null;}
+  let s = `<circle cx="195" cy="195" r="195" fill="#000"/>`;
+  const A = {};
+  if(state==='aod'){
+    const dx = 5, dy = -4;
+    s += `<g transform="translate(${dx} ${dy})">`;
+    s += txt(195, 222, d.time, 124, 300, AOD, 'middle', 'letter-spacing="1"');
+    const r = row(195, 274, [{icon:'up',w:26,h:24,c:G},[d.next,30,500,G],[d.at,30,500,G]], 8);
+    s += r.svg + '</g>';
+    A.time = [80+dx,160+dy,'L','Time','thin type, about 7 mm digits'];
+    A.tide = [195+r.w/2+dx,262+dy,'R','Tide','next turn only'];
+    A.shift = [300,330,'R','Burn-in shift','the whole layout moves a few pixels every minute'];
+    return {svg:s, A};
+  }
+  /* spot */
+  s += txt(195, L.spot, d.spot, 24, 600, ACC, 'middle', 'letter-spacing="1.5"');
+  A.spot = [195 - tw(d.spot,24,600)/2 - 4, L.spot - 9, 'L', 'Spot', 'Playgrounds, Nusa Lembongan · change in settings'];
+  /* tide */
+  let tr;
+  if(d.next) tr = row(195, L.tide, [{icon:d.rising?'up':'down', w:26, h:28, c:W},[d.next,38,700,W],[d.at,38,700,W]], 9);
+  else tr = row(195, L.tide, [['TIDE',26,600,ACC],['—',38,700,W]], 10);
+  s += tr.svg;
+  A.tide = [195 + tr.w/2 + 4, L.tide - 13, 'R', 'Tide', d.next ? 'rising ▲ · next high at 10:42, spot time (WITA)' : 'no tide data: dash'];
+  /* time */
+  s += txt(TX, L.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
+  A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
+  /* swell or surf */
+  const dash = ['—',34,700,W], dot = ['·',30,700,G];
+  const lab = d.surf ? 'SURF' : 'SWELL';
+  const sr = d.sw
+    ? row(TX, L.swell, [[lab,23,600,ACC],[d.surf || d.sw[0],34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]], 5)
+    : row(TX, L.swell, [['SWELL',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
+  s += sr.svg;
+  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', d.surf ? 'Surf' : 'Swell', d.surf ? 'breaking height at the break · swell period · direction' : (d.sw ? 'offshore height · period · direction' : 'missing values show dashes')];
+  /* forecast source and age */
+  let st;
+  if(!d.src) st = row(TX, L.status, [['NO FORECAST YET',21,600,G]]);
+  else if(d.off) st = row(TX, L.status, [{icon:'phoneOff',w:18,h:18,c:W},[`${d.src} · ${d.age}`,21,600,W]], 5);
+  else st = row(TX, L.status, [[`${d.src} · ${d.age}`,21,600,G]]);
+  s += st.svg;
+  A.status = [TX + st.w/2 + 4, L.status - 7, 'R', 'Source · age', !d.src ? 'no forecast cached yet' : d.off ? 'phone off, forecast fetched 3 h ago' : d.src==='DP' ? 'Dawn Patrol, fetched 25 min ago' : 'Stormglass, fetched 25 min ago'];
+
+  const sunParts = [[d.rise,24,600,W],{icon:'sun',w:28,h:17,c:ACC},[d.set,24,600,W]];
+  if(layout==='B'){
+    /* steps sideways on the left, with the goal as an arc along the edge */
+    const sw = sideways([{icon:'steps',w:22,h:16,c:ACC},[d.steps,34,700,W]], 7);
+    s += sw.svg;
+    s += `<path d="${arcPath(184, 214, 146)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
+    s += `<path d="${arcPath(184, 214, 214 - 68*d.pct)}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
+    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', 'Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
+    /* heart rate and total kcal */
+    const FX = [132, 266];
+    s += row(FX[0], L.lab, [{icon:'heart',w:18,h:17,c:ACC},['BPM',23,600,ACC]], 5).svg;
+    s += row(FX[1], L.lab, [{icon:'flame',w:16,h:19,c:ACC},['TOTAL KCAL',23,600,ACC]], 5).svg;
+    s += txt(FX[0], L.num, d.hr, 38, 700, W);
+    s += txt(FX[1], L.num, d.kcal, 38, 700, W);
+    A.hr = [FX[0] - 22, L.num - 13, 'L', 'Heart rate', 'beats per minute, live'];
+    A.kcal = [FX[1] + 42, L.num - 13, 'R', 'Total kcal', "Garmin's daily total: resting + active"];
+    /* sunrise and sunset along the bottom */
+    const sun = row(195, L.bot, sunParts, 8);
+    s += sun.svg;
+    A.rise = [195 - sun.w/2 - 3, L.bot - 8, 'L', 'Sunrise', 'at the spot, in spot time · worked out on the watch'];
+    A.set = [195 + sun.w/2 + 3, L.bot - 8, 'R', 'Sunset', 'same, from the spot coordinates'];
+  } else {
+    /* sunrise and sunset sideways on the left */
+    const sw = sideways(sunParts, 8);
+    s += sw.svg;
+    A.rise = [STRIP.x - 12, STRIP.y + sw.w/2 - 28, 'L', 'Sunrise (bottom)', 'sideways, read upwards · spot time, worked out on the watch'];
+    A.set = [STRIP.x - 12, STRIP.y - sw.w/2 + 28, 'L', 'Sunset (top)', 'same, from the spot coordinates'];
+    /* steps, kcal, heart rate */
+    s += row(COLX[0], L.lab, [{icon:'steps',w:22,h:16,c:ACC},['STEPS',23,600,ACC]], 5).svg;
+    s += row(COLX[2], L.lab, [{icon:'flame',w:16,h:19,c:ACC},['TOTAL KCAL',23,600,ACC]], 5).svg;
+    s += txt(COLX[0], L.num, d.steps, 36, 700, W);
+    s += txt(COLX[2], L.num, d.kcal, 36, 700, W);
+    const hr = row(195, L.bot + 3, [{icon:'heart',w:18,h:17,c:ACC},[d.hr,34,700,W],['BPM',21,600,ACC]], 6);
+    s += hr.svg;
+    const bw = 66, bx = COLX[0] - bw/2;
+    s += `<rect x="${bx}" y="${L.bar}" width="${bw}" height="6" rx="3" fill="${TRACK}"/><rect x="${bx}" y="${L.bar}" width="${(bw*d.pct).toFixed(1)}" height="6" rx="3" fill="${ACC}"/>`;
+    A.steps = [bx + 2, L.bar + 3, 'L', 'Steps', 'bar shows 84% of your Garmin step goal'];
+    A.kcal = [COLX[2] + 40, L.num - 12, 'R', 'Total kcal', "Garmin's daily total: resting + active"];
+    A.hr = [195 + hr.w/2 + 3, L.bot - 6, 'R', 'Heart rate', 'beats per minute, live'];
+  }
+  return {svg:s, A};
+}
+
+function faceSVG(state, px, layout){
+  const f = face(state, layout || 'B');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 390 390"><defs><clipPath id="cc"><circle cx="195" cy="195" r="195"/></clipPath></defs><g clip-path="url(#cc)">${f.svg}</g></svg>`;
+}
+
+/* ---------- page ---------- */
+const svg = document.getElementById('watch');
+const stage = document.getElementById('stage');
+const legend = document.getElementById('legend');
+
+function seg(id, items, key, cast){
+  const g = document.getElementById(id);
+  g.innerHTML = items.map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
+  g.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    S[key] = cast(b.dataset.v); sync(); draw();
+  });
+}
+function sync(){
+  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-size','size'],['g-zoom','zoom']])
+    for(const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.v===String(S[key])));
+  document.getElementById('pxmm').value = S.pxmm;
+  document.getElementById('pxmmv').textContent = S.pxmm.toFixed(2) + ' px per mm';
+  const card = document.getElementById('card');
+  card.style.width = (85.6*S.pxmm) + 'px'; card.style.height = (53.98*S.pxmm) + 'px';
+  const pre = document.getElementById('preset');
+  const m = [...pre.options].find(o=>o.value!=='custom' && Math.abs(parseFloat(o.value)-S.pxmm)<0.01);
+  pre.value = m ? m.value : 'custom';
+  const lit = LIT[S.size];
+  document.getElementById('snote').textContent = NOTES[S.state].replace('LIT', lit || 'under 10%');
+}
+function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm));}catch(e){} }
+
+function wrap(t, maxW){
+  cx2d.font = '13.5px Barlow, sans-serif';
+  const lines = []; let cur = '';
+  for(const w of t.split(' ')){ const tst = cur ? cur + ' ' + w : w; if(cx2d.measureText(tst).width > maxW && cur){ lines.push(cur); cur = w; } else cur = tst; }
+  if(cur) lines.push(cur);
+  return lines;
+}
+
+function draw(){
+  const dv = DEV[S.size];
+  const k = S.pxmm * S.zoom;
+  const Rc = dv.caseMm/2 * k, r = dv.dispMm/2 * k;
+  const avail = Math.max(320, stage.clientWidth);
+  const labW = 230, gap = 30;
+  const wide = avail >= 2*(Rc + gap + labW) + 8;
+  const f = face(S.state, S.layout);
+  const ent = Object.entries(f.A);
+  const W0 = wide ? 2*(Rc + gap + labW) : Math.max(avail, 2*Rc + 70);
+  const cx = W0/2;
+  let H = 2*Rc + 48, cy = Rc + 24;
+  const sc = (2*r)/390;
+  const toS = (ax,ay)=>[cx - r + ax*sc, cy - r + ay*sc];
+
+  let out = '';
+  /* case and bezel */
+  const btn = (deg)=>{ const a = deg*Math.PI/180; const bx = cx + Math.cos(a)*(Rc-2), by = cy - Math.sin(a)*(Rc-2);
+    return `<rect x="${(bx - 0.9*k).toFixed(1)}" y="${(by - 2.6*k).toFixed(1)}" width="${(1.8*k).toFixed(1)}" height="${(5.2*k).toFixed(1)}" rx="${(0.6*k).toFixed(1)}" fill="#3a4448" transform="rotate(${-deg} ${bx.toFixed(1)} ${by.toFixed(1)})"/>`; };
+  out += [148,180,212,32,328].map(btn).join('');
+  out += `<circle cx="${cx}" cy="${cy}" r="${Rc}" fill="#1c2123" stroke="#3b4549" stroke-width="${Math.max(1,0.35*k)}"/>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${(r + 2.6*k)}" fill="#0d1011" stroke="#2c3438" stroke-width="${Math.max(1,0.25*k)}"/>`;
+  out += `<g transform="translate(${cx - r} ${cy - r}) scale(${sc})"><clipPath id="wc"><circle cx="195" cy="195" r="195"/></clipPath><g clip-path="url(#wc)">${f.svg}</g></g>`;
+
+  /* labels */
+  let leg = '';
+  if(wide){
+    const sides = {L:[], R:[]};
+    ent.forEach(([key,a])=>{ const [sx,sy] = toS(a[0],a[1]); sides[a[2]].push({sx,sy,t:a[3],d:a[4]}); });
+    for(const side of ['L','R']){
+      const list = sides[side].sort((p,q)=>p.sy-q.sy);
+      let next = -1e9;
+      list.forEach(p=>{ p.lines = wrap(p.d, labW - 8); p.ly = Math.max(p.sy, next); next = p.ly + 26 + 17*p.lines.length; });
+      const bottom = list.length ? next + 4 : 0;
+      if(bottom > H) H = bottom;
+      const lx = side==='L' ? cx - Rc - gap : cx + Rc + gap;
+      list.forEach(p=>{
+        const ex = side==='L' ? lx + 6 : lx - 6;
+        out += `<line x1="${p.sx.toFixed(1)}" y1="${p.sy.toFixed(1)}" x2="${ex}" y2="${p.ly.toFixed(1)}" stroke="#7fe9f3" stroke-width="1.2"/><circle cx="${p.sx.toFixed(1)}" cy="${p.sy.toFixed(1)}" r="2.6" fill="#7fe9f3"/>`;
+        const anchor = side==='L' ? 'end' : 'start';
+        out += `<text x="${lx}" y="${(p.ly - 3).toFixed(1)}" text-anchor="${anchor}" font-family="Barlow,sans-serif" font-weight="700" font-size="16" fill="#f2fbfc">${p.t}</text>`;
+        out += `<text x="${lx}" y="${(p.ly + 15).toFixed(1)}" text-anchor="${anchor}" font-family="Barlow,sans-serif" font-size="13.5" fill="#bfdde1">` + p.lines.map((ln,i)=>`<tspan x="${lx}" dy="${i?17:0}">${ln}</tspan>`).join('') + `</text>`;
+      });
+    }
+    legend.hidden = true;
+  } else {
+    let n = 0;
+    ent.sort((p,q)=>p[1][1]-q[1][1]).forEach(([key,a])=>{
+      n++;
+      const [sx,sy] = toS(a[0],a[1]);
+      let vx = sx - cx, vy = sy - cy; const len = Math.hypot(vx,vy) || 1; vx/=len; vy/=len;
+      if(len < 4){ vx = a[2]==='L' ? -1 : 1; vy = 0; }
+      const mx = cx + vx*(Rc + 16), my = cy + vy*(Rc + 16);
+      out += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#7fe9f3" stroke-width="1.2"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.4" fill="#7fe9f3"/>`;
+      out += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="11" fill="#2bd9ea"/><text x="${mx.toFixed(1)}" y="${(my+5).toFixed(1)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="14" fill="#062a2f">${n}</text>`;
+      leg += `<li><b>${a[3]}</b>: ${a[4]}</li>`;
+    });
+    legend.innerHTML = leg; legend.hidden = false;
+  }
+  svg.setAttribute('width', W0); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', `0 0 ${W0} ${H}`);
+  svg.setAttribute('aria-label', `Watch face mock-up, ${S.size} mm case, ${STATES.find(x=>x[0]===S.state)[1]} state`);
+  svg.innerHTML = out;
+}
+
+/* tables */
+const FIELDS = [
+  ['Time','System clock','None','ok','Confirmed'],
+  ['Steps and step goal','ActivityMonitor info: steps, stepGoal','None','ok','Confirmed'],
+  ['Heart rate','Activity info: current heart rate, with the latest heart-rate history sample as fallback','None','test','Test on watch: may be empty between sensor readings'],
+  ['Total kcal','ActivityMonitor info: calories (the day so far, resting + active)','None','test','Documented. Compare once with Garmin Connect'],
+  ['Active kcal','Not exposed to watch faces: no field and no complication','—','no','Not available. Setting stays disabled'],
+  ['Tide: rising or falling, next high or low','A: Dawn Patrol complication (Surfline tide, port "Shipwrecks – Lembongan"). B: Stormglass tide extremes, nearest station chosen automatically','A: Soul Surfer + iPhone app. B: free, 10 requests a day, personal use','test','A: probe test. B: check the station name on the first call'],
+  ['Swell height, period, direction','A: Dawn Patrol complication. B: Stormglass swellHeight, swellPeriod, swellDirection (offshore model)','As above','test','A: probe test. B: documented'],
+  ['Surf height at the break','Only from a Surfline-based source, so only via Dawn Patrol if it publishes it','Soul Surfer','test','Probe test. Stormglass and Open-Meteo do not provide it'],
+  ['Sideways text (steps or sun times)','Rotated text with one of Garmin\'s vector fonts if the watch has them, otherwise a small pre-rotated digit font built into the face','None','test','Probe checks for vector fonts and draws a sideways sample'],
+  ['Sunrise and sunset','Worked out on the watch from the spot coordinates (standard solar formula), so no phone or GPS is needed. Garmin\'s Weather.getSunrise / getSunset can return nothing without a phone location','None','test','Formula is ours. Check once against a published sunrise table'],
+  ['Source and last update','Stored by the face with each fetch','None','ok','Our own data'],
+  ['Phone connected','Device settings: phoneConnected','None','ok','Confirmed'],
+  ['Last session waves and top speed','The watch records them, but Connect IQ activity history only gives type, start, duration and distance','Soul Surfer if Dawn Patrol publishes them','no','Not available unless the probe finds them']
+];
+document.querySelector('#fields tbody').innerHTML = FIELDS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]}">${r[4]}</span></td></tr>`).join('');
+
+const SIZES = [['Time',146,700],['Tide row',38,700],['Heart rate and kcal numbers (B)',38,700],['Steps, sideways (B)',34,700],['Swell values',34,700],['Sunrise, sunset (B: bottom row, A: sideways)',24,600],['Fitness labels incl. TOTAL KCAL',23,600],['Spot name',24,600],['Source · age',21,600]];
+function sizes(){
+  const d45 = 390/30.48, d50 = 416/33.02;
+  document.querySelector('#sizes tbody').innerHTML = SIZES.map(([n,px,wt])=>{
+    const c = capH(px,wt), p50 = Math.round(px*416/390), c50 = capH(p50,wt);
+    return `<tr><td>${n}</td><td>${px} / ${p50}</td><td>${(c/d45).toFixed(2)} mm</td><td>${(c50/d50).toFixed(2)} mm</td></tr>`;
+  }).join('');
+}
+
+/* render mode for PNG export (local use only) */
+const fontsIn = Promise.all(['300','500','600','700'].map(w=>document.fonts.load(`${w} 40px "Barlow Condensed"`))).catch(()=>{});
+const q = new URLSearchParams(location.search);
+if(q.get('render')){
+  document.body.classList.add('render');
+  fontsIn.then(()=>{
+    const px = parseInt(q.get('px')||'390',10);
+    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'B');
+    document.body.dataset.ready = '1';
+  });
+} else {
+  seg('g-state', STATES, 'state', String);
+  seg('g-layout', [['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
+  seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
+  seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);
+  document.getElementById('preset').addEventListener('change', e=>{ if(e.target.value!=='custom'){ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); } });
+  document.getElementById('pxmm').addEventListener('input', e=>{ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); });
+  const ro = new ResizeObserver(()=>draw()); ro.observe(stage);
+  sync(); draw(); sizes();
+  fontsIn.then(()=>{ draw(); sizes(); });
+}
+}
+</script>
+</body>
+</html>

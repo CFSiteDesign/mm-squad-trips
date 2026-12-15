@@ -1,0 +1,143 @@
+# Surf and fitness watch face: brief v2
+
+Improved from the original brief. The mock-up is `../mockup/index.html`, and the native-resolution renders are in `../mockup/renders/` (`B-*` is the recommended layout, `A-*` the alternative; `-416` files are your 50 mm screen).
+
+## Goal
+
+A single glance answers three questions:
+
+1. What time is it?
+2. Is it worth checking the surf? This covers tide direction, the next tide turn, swell and how fresh the forecast is.
+3. How is the day going? This covers steps against the goal, heart rate and total calories.
+
+Sunrise and sunset are always on screen. Everything must be readable in direct Bali sun, at arm's length, without stopping.
+
+## Device (confirmed: 50 mm)
+
+| | **Your watch: 50 mm** | 45 mm (reference only) |
+|---|---|---|
+| Connect IQ device id | `instinct3amoled50mm` | `instinct3amoled45mm` |
+| Display | 416 × 416 px, round AMOLED, 1.3 in (33.0 mm) | 390 × 390 px, 1.2 in (30.5 mm) |
+| Pixel density | 12.6 px/mm | 12.8 px/mm |
+| Connect IQ API level | 5.1 | 5.1 |
+| Input | 5 buttons, no touchscreen | same |
+
+The bezel labels on your watch are, on the left from top: CTRL/LIGHT, MENU/UP and ABC/DOWN. On the right they are GPS/START-STOP and SET/BACK.
+
+The layout below is given on a 390 px design grid, the same one the mock-up uses. **For your watch, multiply every coordinate and font size by 1.0667** (416/390). The 416 px column in the mock-up's "Type sizes" table already does this.
+
+## Priorities
+
+These are protected in this order. When space runs out, cut from the bottom of the list first.
+
+1. Time
+2. Tide: rising or falling, and the next high or low
+3. Steps, heart rate and total kcal (number **and** label)
+4. Swell or surf height, period and direction
+5. Sunrise and sunset
+6. Spot name, forecast source and age, step-goal progress
+
+## Recommended layout: B, steps sideways
+
+B mirrors your current face: steps read sideways up the left edge, and sunrise and sunset run along the bottom. On the 390 grid, the time, swell and status rows are centred at x 205, 10 px right of centre, to keep clear of the left strip.
+
+| Zone | Content | Spec (390 grid; ×1.0667 for your 416 px screen) |
+|---|---|---|
+| Top | Spot name, e.g. `PLAYGROUNDS` | 24 px semibold, accent, centred at x 195, y 60 |
+| Top | Tide: arrow-and-wave icon + `HIGH`/`LOW` + time, e.g. `▲ HIGH 10:42` | 38 px bold, white, centred at x 195, y 103 |
+| Centre | Time `HH:MM` | 146 px bold, white, centred at x 205, y 220 (≈ 8.5 mm digits on 50 mm) |
+| Left edge | Steps, sideways (reads upwards), shoe icon at the bottom | 34 px bold, white, baseline at x 45, centred at y 200 |
+| Left rim | Step-goal arc | radius 184, 6 px stroke, from 214° (bottom) to 146° (top); fills upwards in accent over a dark track |
+| Below time | `SWELL 3.2 ft · 14 s · SSW` (or `SURF 2–3 ft · 14 s · SSW`) | label 23 px accent, values 34 px white, units 23 px grey, centred at x 205, y 255 |
+| Status | Source · age, e.g. `SG · 25m`; a phone-off icon when disconnected | 21 px grey (white when stale or offline), x 205, y 279 |
+| Lower row | `♥ BPM` and `🔥 TOTAL KCAL` labels, with numbers below | labels 23 px accent (y 304), numbers 38 px white (y 338), columns at x 132 and 266 |
+| Bottom | `05:54 ☀ 18:32`: sunrise, sun icon, sunset | 24 px semibold white, icon accent, centred at x 195, y 370 |
+
+Colours: a pure black background, with white for every value. A single accent, aqua `#2BD9EA`, is used for labels, icons and the goal arc. Grey `#9AA6AB` is used for units and the forecast age.
+
+### Alternative: A, sun times sideways
+
+In layout A, sunrise and sunset read upwards along the left edge (`05:54 ☀ 18:32`, 24 px). Steps, total kcal and heart rate stay upright in the lower part of the face: steps and kcal columns with a small step-goal bar under the steps, and heart rate at the bottom centre. Both layouts are in the mock-up (use the Layout toggle).
+
+**Why B is recommended:**
+
+- It matches the face you already read every day, so steps sideways costs you nothing.
+- The sun times stay upright.
+- Heart rate and kcal get larger numbers.
+- The goal arc shows step progress without reading digits.
+
+## Sideways text on the watch
+
+Garmin's standard text drawing doesn't rotate, so sideways text needs one of these:
+
+1. `Dc.drawAngledText` with one of Garmin's vector fonts, if the watch offers them (`Graphics.getVectorFont`). This is the simplest option.
+2. Otherwise, a small custom bitmap font whose glyphs (digits, comma, colon) are pre-rotated by 90°, drawn one character at a time up the strip. This works on any watch, and with about 12 glyphs it costs only a few KB.
+
+The probe build checks which of these your watch supports.
+
+## Rules
+
+- **Tide without colour.** A rising tide reads `▲ HIGH hh:mm` and a falling tide reads `▼ LOW hh:mm`. The arrow shape and the word both carry the direction, so colour is never needed.
+- **Spot time.** Tide, sunrise and sunset are shown in the selected spot's local time. All three default spots are on WITA (UTC+8, no daylight saving). If the watch's own time zone is different, append `WITA` to the tide time.
+- **Sunrise and sunset.** Work them out on the watch from the spot's coordinates, using the standard NOAA solar formula (zenith 90.833°). This needs no phone, GPS or network, works in the simulator, and the result only changes once a day. Garmin's `Weather.getSunrise`/`getSunset` can return nothing when the phone hasn't supplied a location, so it's only used as a cross-check. As a sanity check, the formula gives 05:54 and 18:32 for Playgrounds on 15 Dec 2026, and your current Garmin face showed 05:55 and 18:33. **Optional:** a "first light" setting (civil dawn, about 23 min before sunrise) for dawn sessions.
+- **Missing data is a dash.** Show `—`, never `0` or `0.0`. This applies to swell, tide, heart rate and any other value.
+- **SURF vs SWELL.** `SURF` means the forecast breaking-wave height at the break, and only a Surfline-based source provides it. `SWELL` means offshore swell from a wave model. When both exist, show SURF in the row; period and direction always belong to the primary swell.
+- **Offline first.** Each fetch stores 72 h of tide turns and 48 h of hourly swell. The face always shows the cached value for the current hour, so a disconnected watch keeps moving through the forecast. Tide turns are predictions and stay correct offline. When the cache no longer covers the current hour, the value becomes a dash.
+- **Forecast age.** The status row shows the source and the time since the last fetch, e.g. `SG · 25m` means Stormglass, fetched 25 minutes ago. It turns white once the forecast is more than 6 h old, and when the phone is disconnected it also shows a phone-off icon. The full source name, last update time (spot time) and tide station are listed under "About forecast" in settings.
+- **Calories.** The default is `TOTAL KCAL`, Garmin's daily total of resting plus active. The `Active kcal` option is shown disabled with this text: *"Not available: Garmin only shares the day's total calories with watch faces on Instinct 3 AMOLED."*
+
+## Always-on mode
+
+- Shows the time in thin type at about 124 px, and the tide line in light grey. Nothing else is shown.
+- On the mock-up, about **6% of pixels** are lit. Garmin's limit for AMOLED always-on mode is 10%.
+- The whole layout moves by a few pixels each minute, cycling through 8 offsets within ±6 px, to avoid burn-in.
+- It updates once a minute, like every watch face in low power. It has no seconds and never triggers a fetch.
+
+## Settings
+
+The same settings are available in the Garmin Connect app (once the face is installed from the store as a beta) and on the watch.
+
+- **Layout:** B, steps sideways (default), or A, sun times sideways.
+- **Spot:** Playgrounds (default), Ceningan, Uluwatu – The Peak, Uluwatu – Racetracks, Uluwatu – Outside Corner, Uluwatu – Temples, or Custom (name, latitude, longitude).
+- **Forecast source:** Auto (Dawn Patrol if the probe finds it, otherwise Stormglass), Dawn Patrol, Stormglass or Off.
+- **Stormglass API key:** phone settings only.
+- **Calories:** Total kcal, or Active kcal (disabled, with the explanation above).
+- **Units:** ft or m.
+- **Sun:** sunrise/sunset (default), or first light/sunset.
+- **Status row:** On, or Off. When Off, the forecast age only appears once it is stale (more than 6 h old) or the phone is off.
+- **About forecast** (read-only): source, last update, tide station name and distance.
+
+**Button path on the watch.** The face itself takes no input. Settings open like this, though the exact wording needs checking on your watch:
+
+1. Hold **MENU** (left middle button, also labelled UP).
+2. Choose **Watch Face**.
+3. Choose this face, then **Customize**.
+4. Use UP/DOWN to move, **GPS** (START/STOP) to select and **SET** (BACK) to exit.
+
+## Spots
+
+The coordinates are approximate starting points: confirm them on a map. The swell point sits in open water upwind of the break, so a coarse wave model doesn't treat it as land or as the sheltered Badung Strait. The tide and sun point is the break itself.
+
+| Spot | Tide and sun point | Swell point | Time zone |
+|---|---|---|---|
+| Playgrounds, Nusa Lembongan | −8.672, 115.441 | −8.75, 115.40 | WITA, UTC+8 |
+| Ceningan | −8.695, 115.443 | −8.75, 115.40 | WITA, UTC+8 |
+| Uluwatu (The Peak, Racetracks, Outside Corner, Temples) | −8.815, 115.087 | −8.85, 115.05 | WITA, UTC+8 |
+
+## Battery
+
+- No seconds, and no partial updates (Garmin doesn't allow them on AMOLED).
+- Sunrise and sunset are calculated once per day per spot, then cached.
+- At most one background fetch every 4 h, skipped while the phone is disconnected. This also fits the Stormglass free tier (see `02-feasibility.md`).
+- Always-on mode is minimal (see above).
+
+## If it gets crowded
+
+Remove or shrink items in this order:
+
+1. The forecast source and age move to settings and only appear when stale or offline.
+2. The spot name is shortened (`PLAYGRNDS`) or hidden. It is always in settings.
+3. The step-goal arc gets shorter or thinner.
+4. The swell direction is dropped before swell height and period.
+
+Never removed: the time, the tide line, and the steps, heart rate and kcal numbers, plus the `TOTAL KCAL` label, and sunrise and sunset.

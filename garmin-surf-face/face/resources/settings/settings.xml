@@ -1,0 +1,14 @@
+<settings>
+    <setting propertyKey="@Properties.Spot" title="@Strings.SpotTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.SpotPlaygrounds</listEntry>
+            <listEntry value="1">@Strings.SpotCeningan</listEntry>
+            <listEntry value="2">@Strings.SpotUluwatu</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.Calories" title="@Strings.CaloriesTitle" prompt="@Strings.CaloriesPrompt">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.CaloriesTotal</listEntry>
+        </settingConfig>
+    </setting>
+</settings>

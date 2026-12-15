@@ -1,0 +1,9 @@
+<fonts>
+    <font id="FontTime" filename="time.fnt" antialias="true"/>
+    <font id="FontAodTime" filename="aodtime.fnt" antialias="true"/>
+    <font id="FontBig" filename="big.fnt" antialias="true"/>
+    <font id="FontNum" filename="num.fnt" antialias="true"/>
+    <font id="FontMed" filename="med.fnt" antialias="true"/>
+    <font id="FontSmall" filename="small.fnt" antialias="true"/>
+    <font id="FontAodTide" filename="aodtide.fnt" antialias="true"/>
+</fonts>
