@@ -68,6 +68,8 @@ body.render #solo{display:block}
 <div class="ctl">
 <div class="grp"><span id="l-state">State</span><div class="seg" role="group" aria-labelledby="l-state" id="g-state"></div></div>
 <div class="grp"><span id="l-layout">Layout</span><div class="seg" role="group" aria-labelledby="l-layout" id="g-layout"></div></div>
+<div class="grp"><span id="l-dial">Dial</span><div class="seg" role="group" aria-labelledby="l-dial" id="g-dial"></div></div>
+<div class="grp"><span id="l-ocean">Ocean dials</span><div class="seg" role="group" aria-labelledby="l-ocean" id="g-ocean"></div></div>
 <div class="grp"><span id="l-theme">Colour</span><div class="seg" role="group" aria-labelledby="l-theme" id="g-theme"></div></div>
 <div class="grp"><span id="l-size">Case</span><div class="seg" role="group" aria-labelledby="l-size" id="g-size"></div></div>
 <div class="grp"><span id="l-zoom">Scale</span><div class="seg" role="group" aria-labelledby="l-zoom" id="g-zoom"></div></div>
@@ -113,6 +115,7 @@ body.render #solo{display:block}
 <li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
 <li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a single thin swell line runs under the surf row, writing in the numbers as its crest passes, then fades away. The time never moves, so it can always be read at a glance.</li>
 <li><b>Colour.</b> One accent colour carries the labels, icons, step arc and seconds bead; the values stay white. Pick from eight in the Colour row. Each comes with a deeper shade for the tide gauge and a pale tint for the always-on time, and every accent reads at least 7:1 against black.</li>
+<li><b>Dial.</b> Black keeps the AMOLED look and lets you pick the accent. The other seven are full colourways: background, numbers, units and accent change together. Midnight, Reef, Kelp, Dusk and Graphite are dark; Sand and Shell are light. A second row holds seven ocean dials: Abyss, Lagoon, Coral Sea, Storm and Golden Hour (dark), and Sea Glass and Sandbar (light). Light dials read best in bright sun but use more battery while the screen is awake. Always-on drops to black in every dial, because Garmin allows only 10% of pixels lit, and the time keeps the dial's tint.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
@@ -124,7 +127,8 @@ body.render #solo{display:block}
 <script>
 {
 const DEV = {45:{caseMm:45, dispMm:30.48, px:390}, 50:{caseMm:50, dispMm:33.02, px:416}};
-const W = '#ffffff', G = '#9aa6ab', AOD = '#cfd6d8';
+let W = '#ffffff', G = '#9aa6ab', BG = '#000000';      /* values, units, background: set by the dial */
+const AOD = '#cfd6d8', AODG = '#9aa6ab';
 /* colour options: one accent each, plus a deeper shade for the tide gauge, a pale lume tint for always-on and a dark track */
 const THEMES = [
   {k:'aqua',     n:'Aqua',     a:'#2bd9ea', fill:'#1b8792', lume:'#c4eef2', track:'#2a3337'},
@@ -137,6 +141,27 @@ const THEMES = [
   {k:'silver',   n:'Silver',   a:'#c3ccd0', fill:'#797e81', lume:'#eef1f2', track:'#353636'}
 ];
 let ACC = '#2bd9ea', TRACK = '#2a3337';
+/* full colourways: background, values, units and accent together. Black uses the Colour picker's accent.
+   Always-on stays on black for every dial (Garmin allows at most 10% lit pixels), with the dial's lume tint. */
+const DIALS = [
+  {k:'black',    n:'Black'},
+  {k:'midnight', n:'Midnight', bg:'#0b1a2e', ink:'#f5f1e8', mute:'#8e9db3', a:'#e2bd6a', lume:'#f1e3bf', feel:'navy and gold'},
+  {k:'reef',     n:'Reef',     bg:'#05363e', ink:'#ffffff', mute:'#8fb9be', a:'#ffd45c', lume:'#fff0c2', feel:'deep teal and sun yellow'},
+  {k:'kelp',     n:'Kelp',     bg:'#0e2a1f', ink:'#f1eee2', mute:'#93ab9c', a:'#e8955c', lume:'#f6dcc6', feel:'racing green, cream and copper'},
+  {k:'dusk',     n:'Dusk',     bg:'#24112a', ink:'#fff3ee', mute:'#b59cb0', a:'#ff7a5c', lume:'#ffd9cf', feel:'aubergine and coral'},
+  {k:'graphite', n:'Graphite', bg:'#1c2023', ink:'#ffffff', mute:'#8f999e', a:'#c8f03c', lume:'#eef8c8', feel:'tactical grey and volt'},
+  {k:'sand',     n:'Sand',     bg:'#ebe2cf', ink:'#1b1712', mute:'#665c4d', a:'#ad3a18', lume:'#f3e7d3', feel:'light: sand, ink and burnt orange', light:true},
+  {k:'shell',    n:'Shell',    bg:'#f3f1ec', ink:'#0e2230', mute:'#5f6d76', a:'#08707b', lume:'#d4eef0', feel:'light: white ceramic, navy and teal', light:true},
+  /* ocean dials */
+  {k:'abyss',    n:'Abyss',       ocean:true, bg:'#050f22', ink:'#ffffff', mute:'#8095b3', a:'#4ff5d8', lume:'#c8fbf1', feel:'deep water and bioluminescence'},
+  {k:'lagoon',   n:'Lagoon',      ocean:true, bg:'#06505c', ink:'#ffffff', mute:'#a8d3d8', a:'#f4d38f', lume:'#fbefd2', feel:'turquoise lagoon and white sand'},
+  {k:'coralsea', n:'Coral Sea',   ocean:true, bg:'#0b2f5c', ink:'#ffffff', mute:'#9db4d1', a:'#ff8a70', lume:'#ffdcd3', feel:'open-ocean blue and coral'},
+  {k:'storm',    n:'Storm',       ocean:true, bg:'#1f2c36', ink:'#f2f6f8', mute:'#93a3ad', a:'#8fe3c8', lume:'#d9f6ec', feel:'stormy slate and sea glass'},
+  {k:'golden',   n:'Golden Hour', ocean:true, bg:'#161a3d', ink:'#fff6ee', mute:'#a3a6c6', a:'#ffb347', lume:'#ffe6c4', feel:'evening sea and sunset amber'},
+  {k:'seaglass', n:'Sea Glass',   ocean:true, bg:'#d9eee8', ink:'#0b2a36', mute:'#4f6b70', a:'#0b6a72', lume:'#d4f0ea', feel:'light: pale seafoam and deep teal', light:true},
+  {k:'sandbar',  n:'Sandbar',     ocean:true, bg:'#ece2cc', ink:'#0d2a3f', mute:'#615c50', a:'#0f5d8a', lume:'#dcebf5', feel:'light: wet sand and ocean blue', light:true}
+];
+const hexMix = (a, b, t) => '#' + [1,3,5].map(i => { const x = parseInt(a.substr(i,2),16), y = parseInt(b.substr(i,2),16); return Math.round(x + (y - x)*t).toString(16).padStart(2,'0'); }).join('');
 const FF = '"Barlow Condensed","Arial Narrow",sans-serif';
 const STATES = [
   ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Dawn Patrol']
@@ -149,12 +174,28 @@ const NOTES = {
   surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
 };
 const LIT = {45:'6%', 50:'6%'};
-const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24, theme:'aqua'};
+const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24, theme:'aqua', dial:'black'};
 /* luxury finish */
-const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538'};
-function applyTheme(k){
-  const t = THEMES.find(x => x.k === k) || THEMES[0];
-  ACC = t.a; TRACK = t.track; LUX.fill = t.fill; LUX.lume = t.lume;
+const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538', moonDark:'#1a2224', moonEdge:'#3a4448', moonLit:'#e6ecee'};
+function applyLook(){
+  const dl = DIALS.find(x => x.k === S.dial) || DIALS[0];
+  if(!dl.bg){
+    const t = THEMES.find(x => x.k === S.theme) || THEMES[0];
+    Object.assign(LUX, {tick:'#353f43', tickMaj:'#6b787e', shadow:'#2c3538', moonDark:'#1a2224', moonEdge:'#3a4448', moonLit:'#e6ecee', fill:t.fill, lume:t.lume});
+    ACC = t.a; TRACK = t.track; W = '#ffffff'; G = '#9aa6ab'; BG = '#000000';
+    return;
+  }
+  ACC = dl.a; W = dl.ink; G = dl.mute; BG = dl.bg;
+  TRACK = dl.light ? hexMix(dl.bg, '#000000', 0.1) : hexMix(dl.bg, dl.ink, 0.13);
+  Object.assign(LUX, {
+    fill: hexMix(dl.bg, dl.a, dl.light ? 0.8 : 0.62), lume: dl.lume,
+    tick: hexMix(dl.bg, dl.ink, 0.18), tickMaj: hexMix(dl.bg, dl.ink, 0.42),
+    shadow: dl.light ? hexMix(dl.bg, '#000000', 0.14) : hexMix(dl.bg, dl.ink, 0.16),
+    /* light dials: a dark disc with a pale lit part, like a moon-phase window on a white watch dial */
+    moonDark: dl.light ? hexMix(dl.bg, dl.ink, 0.82) : hexMix(dl.bg, dl.ink, 0.1),
+    moonEdge: dl.light ? hexMix(dl.bg, dl.ink, 0.82) : hexMix(dl.bg, dl.ink, 0.25),
+    moonLit:  dl.light ? hexMix(dl.bg, '#ffffff', 0.6) : hexMix(dl.bg, dl.ink, 0.88)
+  });
 }
 const SAMPLE_UTC = Date.UTC(2026, 11, 15, 1, 24);   /* 09:24 WITA on 15 Dec 2026 */
 const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -186,10 +227,11 @@ function moonSVG(cx, cy, R, when){
   const outer = `M${top} A${R} ${R} 0 0 ${litRight ? 1 : 0} ${bot}`;
   const bulgeOut = k > 0;                           /* crescent: terminator bows towards the lit edge */
   const term = `A${rx.toFixed(2)} ${R} 0 0 ${(litRight ? bulgeOut : !bulgeOut) ? 0 : 1} ${top} Z`;
-  return {svg:`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#1a2224" stroke="#3a4448" stroke-width="1"/><path d="${outer} ${term}" fill="#e6ecee"/>`, age};
+  return {svg:`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${LUX.moonDark}" stroke="${LUX.moonEdge}" stroke-width="1"/><path d="${outer} ${term}" fill="${LUX.moonLit}"/>`, age};
 }
 try{const v=parseFloat(localStorage.getItem('sfwf-pxmm'));if(v>2&&v<10)S.pxmm=v;}catch(e){}
 try{const v=localStorage.getItem('sfwf-theme');if(THEMES.some(t=>t.k===v))S.theme=v;}catch(e){}
+try{const v=localStorage.getItem('sfwf-dial');if(DIALS.some(t=>t.k===v))S.dial=v;}catch(e){}
 
 const cx2d = document.createElement('canvas').getContext('2d');
 const tw = (t,size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; return cx2d.measureText(t).width; };
@@ -201,11 +243,11 @@ const ico = {
   down:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M0 0 L26 0 L13 17 Z" fill="${c}"/><path d="M0 26 q6.5 -6 13 0 t13 0" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></g>`,
   steps:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M1 16 L1 9 Q1 6.5 3.4 6.5 L7.2 6.5 L9.4 2.6 L12.6 2.6 Q13.6 7.4 18 9.2 Q21 10.4 21 13 L21 16 Z" fill="${c}"/></g>`,
   heart:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M9 16 L1.6 8.6 A4.3 4.3 0 0 1 9 2.9 A4.3 4.3 0 0 1 16.4 8.6 Z" fill="${c}"/></g>`,
-  flame:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M8.6 0 C9.2 3.6 13.8 6.4 14.6 10.6 C15.4 15 12.2 18.6 7.6 18.6 C3 18.6 0.2 15.4 0.9 11.4 C1.4 8.6 3.2 7.2 4 4.6 C5.3 6.2 5.8 7.8 5.4 9.6 C7.8 7.6 9.2 4.4 8.6 0 Z" fill="${c}"/><path d="M7.8 10 C8.8 11.8 10.4 12.8 10.4 14.8 A2.8 2.8 0 0 1 4.8 14.8 C4.8 13.2 6.6 12.2 7.8 10 Z" fill="#000"/></g>`,
+  flame:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M8.6 0 C9.2 3.6 13.8 6.4 14.6 10.6 C15.4 15 12.2 18.6 7.6 18.6 C3 18.6 0.2 15.4 0.9 11.4 C1.4 8.6 3.2 7.2 4 4.6 C5.3 6.2 5.8 7.8 5.4 9.6 C7.8 7.6 9.2 4.4 8.6 0 Z" fill="${c}"/><path d="M7.8 10 C8.8 11.8 10.4 12.8 10.4 14.8 A2.8 2.8 0 0 1 4.8 14.8 C4.8 13.2 6.6 12.2 7.8 10 Z" fill="${BG}"/></g>`,
   sunUp:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 9.5 V1.5 M9 4.5 L12 1.5 L15 4.5"/></g>`,
   sunDown:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 1.5 V9.5 M9 6.5 L12 9.5 L15 6.5"/></g>`,
   sun:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 16 H27"/><path d="M7.5 16 A6.5 6.5 0 0 1 20.5 16 Z" fill="${c}" stroke="none"/><path d="M2.6 10.6 L5 11.8 M25.4 10.6 L23 11.8 M6.6 4.8 L8.3 6.6 M21.4 4.8 L19.7 6.6 M14 0.8 V3.6"/></g>`,
-  phoneOff:(x,y,c)=>`<g transform="translate(${x} ${y})" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="1.5" width="10" height="16" rx="2.2"/><path d="M7.5 14.2 L10.5 14.2"/><path d="M1 1 L17 18.5" stroke="#000" stroke-width="5"/><path d="M1 1 L17 18.5"/></g>`
+  phoneOff:(x,y,c)=>`<g transform="translate(${x} ${y})" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="1.5" width="10" height="16" rx="2.2"/><path d="M7.5 14.2 L10.5 14.2"/><path d="M1 1 L17 18.5" stroke="${BG}" stroke-width="5"/><path d="M1 1 L17 18.5"/></g>`
 };
 
 function txt(x,y,t,size,wt,fill,anchor='middle',extra=''){
@@ -279,7 +321,7 @@ function stepsEdge(d, w){
 const STEPS_NOTE = ['Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
 
 function face(state, layout, an){
-  applyTheme(S.theme);
+  applyLook();
   const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
     sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false,
     stepsN:8412, kcalN:1486, tide:0.62, sec:S.sec};
@@ -290,13 +332,13 @@ function face(state, layout, an){
   if(state==='surf'){d.est=false; d.src='DP';}
   if(state==='offline'){d.off=true; d.age='3h';}
   if(state==='nodata'){d.next=null; d.sw=null; d.src=null;}
-  let s = `<circle cx="195" cy="195" r="195" fill="#000"/>`;
+  let s = `<circle cx="195" cy="195" r="195" fill="${state === 'aod' ? '#000' : BG}"/>`;
   const A = {};
   if(state==='aod'){
     const dx = 5, dy = -4;
     s += `<g transform="translate(${dx} ${dy})">`;
     s += txt(195, 222, d.time, 124, 300, lux ? LUX.lume : AOD, 'middle', 'letter-spacing="1"');
-    const r = row(195, 274, [{icon:'up',w:26,h:24,c:G},[d.next,30,500,G],[d.at,30,500,G]], 8);
+    const r = row(195, 274, [{icon:'up',w:26,h:24,c:AODG},[d.next,30,500,AODG],[d.at,30,500,AODG]], 8);
     s += r.svg + '</g>';
     A.time = [80+dx,160+dy,'L','Time', lux ? 'thin type in a soft lume tint, about 7 mm digits' : 'thin type, about 7 mm digits'];
     A.tide = [195+r.w/2+dx,262+dy,'R','Tide','next turn only'];
@@ -451,12 +493,12 @@ function seg(id, items, key, cast){
   g.addEventListener('click', e=>{
     const b = e.target.closest('button'); if(!b) return;
     const prev = S[key];
-    S[key] = cast(b.dataset.v); if(key === 'theme') save(); sync(); draw();
+    S[key] = cast(b.dataset.v); if(key === 'theme' || key === 'dial') save(); sync(); draw();
     if((key === 'state' && prev === 'aod' && S.state !== 'aod') || (key === 'lux' && S.lux && !prev)) play();
   });
 }
 function sync(){
-  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-theme','theme'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
+  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-dial','dial'],['g-ocean','dial'],['g-theme','theme'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
     for(const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.v===String(S[key])));
   document.getElementById('pxmm').value = S.pxmm;
   document.getElementById('pxmmv').textContent = S.pxmm.toFixed(2) + ' px per mm';
@@ -469,8 +511,10 @@ function sync(){
   document.getElementById('snote').textContent = NOTES[S.state].replace('LIT', lit || 'under 10%')
     + (!S.lux ? '' : S.state === 'aod' ? ' Luxury finish: the always-on time glows in a soft lume tint.' : ' Luxury finish: press Raise wrist to see the one-second wake sequence.');
   document.getElementById('play').disabled = !S.lux || S.state === 'aod';
+  for(const b of document.querySelectorAll('#g-theme button')) b.disabled = S.dial !== 'black';
+  document.getElementById('l-theme').textContent = S.dial === 'black' ? 'Colour' : 'Colour (set by the dial)';
 }
-function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm)); localStorage.setItem('sfwf-theme', S.theme);}catch(e){} }
+function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm)); localStorage.setItem('sfwf-theme', S.theme); localStorage.setItem('sfwf-dial', S.dial);}catch(e){} }
 
 function wrap(t, maxW){
   cx2d.font = '13.5px Barlow, sans-serif';
@@ -601,6 +645,7 @@ if(q.get('render')){
     const px = parseInt(q.get('px')||'390',10);
     S.lux = q.get('lux') !== '0';
     S.theme = q.get('theme') || 'aqua';
+    S.dial = q.get('dial') || 'black';
     const t = q.get('t');
     document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'C', t == null ? null : {t: parseFloat(t)});
     document.body.dataset.ready = '1';
@@ -608,6 +653,9 @@ if(q.get('render')){
 } else {
   seg('g-state', STATES, 'state', String);
   seg('g-layout', [['C','C · Calm'],['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
+  const dialBtn = t => [t.k, `<span class="sw" style="background:radial-gradient(circle, ${t.a || '#2bd9ea'} 0 32%, ${t.bg || '#000'} 36%)"></span>${t.n}`];
+  seg('g-ocean', DIALS.filter(t => t.ocean).map(dialBtn), 'dial', String);
+  seg('g-dial', DIALS.filter(t => !t.ocean).map(t => [t.k, `<span class="sw" style="background:radial-gradient(circle, ${t.a || '#2bd9ea'} 0 32%, ${t.bg || '#000'} 36%)"></span>${t.n}`]), 'dial', String);
   seg('g-theme', THEMES.map(t => [t.k, `<span class="sw" style="background:${t.a}"></span>${t.n}`]), 'theme', String);
   seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
   seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);

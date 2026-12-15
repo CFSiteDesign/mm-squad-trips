@@ -160,6 +160,47 @@ One accent colour carries the labels, icons, step arc, seconds bead and swell li
 
 Every accent clears 7:1 against black, above the 4.5:1 that small text needs. Every gauge fill clears 3:1, the level for graphics. Tide direction never depends on colour, because the arrow and the word HIGH/LOW carry it.
 
+## Dial colourways
+
+A dial changes the whole face: background, numbers, units and accent together. **Black** is the AMOLED default and takes its accent from the Colour options above; the others set their own accent. See `dial-options.png` and `ocean-dials.png`.
+
+Derived from each dial, the same way for all of them:
+- **Gauge fill:** 62% of the way from background to accent on dark dials, 80% on light ones.
+- **Arc track:** a faint step from the background.
+- **Time relief shadow and moon:** adjusted per dial. Light dials get a dark moon disc with a pale lit part, like a moon-phase window on a white watch dial.
+
+**Always-on mode stays black on every dial.** Garmin allows at most 10% of pixels lit in always-on mode, so a coloured background is only possible while the screen is awake. The always-on time takes each dial's pale lume tint.
+
+| # | Dial | Background | Numbers | Units | Accent | Feel |
+|---|---|---|---|---|---|---|
+| 1 | Midnight | `#0B1A2E` | `#F5F1E8` | `#8E9DB3` | `#E2BD6A` | navy and gold |
+| 2 | Reef | `#05363E` | `#FFFFFF` | `#8FB9BE` | `#FFD45C` | deep teal and sun yellow |
+| 3 | Kelp | `#0E2A1F` | `#F1EEE2` | `#93AB9C` | `#E8955C` | racing green, cream and copper |
+| 4 | Dusk | `#24112A` | `#FFF3EE` | `#B59CB0` | `#FF7A5C` | aubergine and coral |
+| 5 | Graphite | `#1C2023` | `#FFFFFF` | `#8F999E` | `#C8F03C` | tactical grey and volt |
+| 6 | Sand (light) | `#EBE2CF` | `#1B1712` | `#665C4D` | `#AD3A18` | sand, ink and rust |
+| 7 | Shell (light) | `#F3F1EC` | `#0E2230` | `#5F6D76` | `#08707B` | white ceramic, navy and teal |
+
+### Ocean dials
+
+| # | Dial | Background | Numbers | Units | Accent | Feel |
+|---|---|---|---|---|---|---|
+| 8 | Abyss | `#050F22` | `#FFFFFF` | `#8095B3` | `#4FF5D8` | deep water and bioluminescence |
+| 9 | Lagoon | `#06505C` | `#FFFFFF` | `#A8D3D8` | `#F4D38F` | turquoise lagoon and white sand |
+| 10 | Coral Sea | `#0B2F5C` | `#FFFFFF` | `#9DB4D1` | `#FF8A70` | open-ocean blue and coral |
+| 11 | Storm | `#1F2C36` | `#F2F6F8` | `#93A3AD` | `#8FE3C8` | stormy slate and sea glass |
+| 12 | Golden Hour | `#161A3D` | `#FFF6EE` | `#A3A6C6` | `#FFB347` | evening sea and sunset amber |
+| 13 | Sea Glass (light) | `#D9EEE8` | `#0B2A36` | `#4F6B70` | `#0B6A72` | pale seafoam and deep teal |
+| 14 | Sandbar (light) | `#ECE2CC` | `#0D2A3F` | `#615C50` | `#0F5D8A` | wet sand and ocean blue |
+
+**Contrast:** every dial clears 4.5:1 for units and accent text against its background, and 9:1 for numbers. Every gauge fill clears 3:1.
+
+**On the watch:**
+- **Background:** `dc.clear()` with the dial's colour. It costs nothing extra to draw.
+- **Battery:** a lit background uses more power while the screen is awake. Light dials (Sand, Shell, Sea Glass, Sandbar) use the most; dark dials only a little more than black. In gesture mode the screen is awake for about 10 s per wrist raise, so the cost scales with how often you look.
+- **Icons:** draw them with `fillPolygon` rather than as bitmaps, so one set takes any colour.
+- **Sideways step digits:** these are bitmaps today. They need one set per number colour (white, cream and dark ink), or rotated vector text if the probe finds vector fonts.
+
 ## Always-on mode
 
 - Shows the time in thin type at about 124 px, and the tide line in light grey. Nothing else is shown.
@@ -172,7 +213,8 @@ Every accent clears 7:1 against black, above the 4.5:1 that small text needs. Ev
 The same settings are available in the Garmin Connect app (once the face is installed from the store as a beta) and on the watch.
 
 - **Layout:** B, steps sideways (default), or A, sun times sideways.
-- **Colour:** Aqua (default), Coral, Gold, Volt, Glacier, Twilight, Hibiscus or Silver.
+- **Dial:** Black (default), Midnight, Reef, Kelp, Dusk, Graphite, Sand, Shell, or the ocean dials: Abyss, Lagoon, Coral Sea, Storm, Golden Hour, Sea Glass, Sandbar.
+- **Colour** (Black dial only): Aqua (default), Coral, Gold, Volt, Glacier, Twilight, Hibiscus or Silver.
 - **Spot:** Playgrounds (default), Ceningan, Uluwatu – The Peak, Uluwatu – Racetracks, Uluwatu – Outside Corner, Uluwatu – Temples, or Custom (name, latitude, longitude).
 - **Forecast source:** Auto (Dawn Patrol if the probe finds it, otherwise Stormglass), Dawn Patrol, Stormglass or Off.
 - **Stormglass API key:** phone settings only.
