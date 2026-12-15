@@ -2,6 +2,8 @@
 
 This is for a MacBook Pro and the Instinct 3 AMOLED 50 mm (`instinct3amoled50mm`). It needs about 30 minutes the first time.
 
+No computer? See `05-phone-install.md`: GitHub builds the face and you install it from your phone.
+
 **You can't install a face from your phone over a cable.** A Garmin watch only takes a face in two ways:
 
 - **USB from the Mac** (sideloading): the watch's charging cable into the Mac, then copy one file. This is the quickest way to test.

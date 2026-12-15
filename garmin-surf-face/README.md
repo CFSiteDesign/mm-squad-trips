@@ -9,6 +9,8 @@ A custom watch face for the Garmin Instinct 3 AMOLED 50 mm: spot, tide, swell, b
 | `docs/02-feasibility.md` | Field-by-field sources, subscriptions and what still needs an on-watch test |
 | `docs/03-first-build.md` | Build plan: probe, fitness face, surf data, polish |
 | `docs/04-mac-setup.md` | Mac setup: SDK, key, simulator, installing on the watch |
+| `docs/05-phone-install.md` | Phone-only install: GitHub builds it, you upload a store beta from your phone |
+| `../.github/workflows/garmin-face.yml` | The cloud build (needs two Garmin login secrets) |
 | `face/` | The watch face (Monkey C). First build: layout B |
 | `probe/` | Throwaway face that tests what the watch lets a face read (Dawn Patrol, heart rate, burn-in rules) |
 | `tools/` | Generators for the bitmap fonts and icons; Barlow Condensed fonts and their licence |
@@ -22,4 +24,4 @@ A custom watch face for the Garmin Instinct 3 AMOLED 50 mm: spot, tide, swell, b
 
 ## Not yet tested on a real build
 
-This code was written without the Connect IQ compiler, which needs a Garmin login to download. Expect to fix small compile errors on the first build. The layout was checked by drawing the face in Python from the same generated fonts and coordinates.
+This code was written without the Connect IQ compiler, which needs a Garmin login to download. The first cloud build (or Mac build) may show small compile errors to fix. The layout was checked by drawing the face in Python from the same generated fonts and coordinates.

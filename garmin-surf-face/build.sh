@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Build the face (or the probe) on a Mac with the Connect IQ SDK.
+# Build the face (or the probe) with the Connect IQ SDK, on a Mac or in GitHub
+# Actions (.github/workflows/garmin-face.yml sets SDK and GARMIN_KEY).
 #   ./build.sh                 face for the 50 mm watch   -> bin/SurfFace.prg
 #   ./build.sh sim             same, then run it in the simulator
 #   ./build.sh probe           the probe                  -> bin/SurfProbe.prg
 #   ./build.sh probe sim       the probe in the simulator
-#   ./build.sh 45              face for the 45 mm watch
+#   ./build.sh 45              face for the 45 mm watch   -> bin/SurfFace-45mm.prg
 #   ./build.sh store           bin/SurfFace.iq for a Connect IQ store beta upload
 # The developer key defaults to ~/.garmin/developer_key.der (set GARMIN_KEY to change).
 set -euo pipefail
@@ -21,6 +22,7 @@ for arg in "$@"; do
 done
 DEVICE="instinct3amoled${SIZE}mm"
 if [ "$PROJECT" = face ]; then NAME=SurfFace; else NAME=SurfProbe; fi
+OUT="$NAME"; [ "$SIZE" = 45 ] && OUT="$NAME-45mm"
 KEY="${GARMIN_KEY:-$HOME/.garmin/developer_key.der}"
 CIQ="$HOME/Library/Application Support/Garmin/ConnectIQ"
 
@@ -46,13 +48,13 @@ if [ "$ACTION" = store ]; then
   exit 0
 fi
 
-"$SDK/bin/monkeyc" -d "$DEVICE" -f "$PROJECT/monkey.jungle" -o "bin/$NAME.prg" -y "$KEY" -w
-echo "Built bin/$NAME.prg for $DEVICE."
+"$SDK/bin/monkeyc" -d "$DEVICE" -f "$PROJECT/monkey.jungle" -o "bin/$OUT.prg" -y "$KEY" -w
+echo "Built bin/$OUT.prg for $DEVICE."
 
 if [ "$ACTION" = sim ]; then
   if ! pgrep -f "ConnectIQ|simulator" >/dev/null 2>&1; then
     "$SDK/bin/connectiq" >/dev/null 2>&1 &
     sleep 5
   fi
-  "$SDK/bin/monkeydo" "bin/$NAME.prg" "$DEVICE"
+  "$SDK/bin/monkeydo" "bin/$OUT.prg" "$DEVICE"
 fi
