@@ -24,6 +24,7 @@ h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Barlow Condensed",Barlow,sans-serif;mar
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #3d7c84;background:transparent;color:var(--bink);cursor:pointer}
 .seg button:disabled{opacity:.45;cursor:default}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .seg button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#062a2f}
 .seg button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
 details.cal{margin-top:6px}
@@ -67,6 +68,7 @@ body.render #solo{display:block}
 <div class="ctl">
 <div class="grp"><span id="l-state">State</span><div class="seg" role="group" aria-labelledby="l-state" id="g-state"></div></div>
 <div class="grp"><span id="l-layout">Layout</span><div class="seg" role="group" aria-labelledby="l-layout" id="g-layout"></div></div>
+<div class="grp"><span id="l-theme">Colour</span><div class="seg" role="group" aria-labelledby="l-theme" id="g-theme"></div></div>
 <div class="grp"><span id="l-size">Case</span><div class="seg" role="group" aria-labelledby="l-size" id="g-size"></div></div>
 <div class="grp"><span id="l-zoom">Scale</span><div class="seg" role="group" aria-labelledby="l-zoom" id="g-zoom"></div></div>
 <div class="grp"><span id="l-lux">Finish</span><div class="seg" role="group" aria-labelledby="l-lux" id="g-lux"></div></div>
@@ -110,6 +112,7 @@ body.render #solo{display:block}
 <li><b>Steps sideways (layouts B and C)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
 <li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
 <li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a single thin swell line runs under the surf row, writing in the numbers as its crest passes, then fades away. The time never moves, so it can always be read at a glance.</li>
+<li><b>Colour.</b> One accent colour carries the labels, icons, step arc and seconds bead; the values stay white. Pick from eight in the Colour row. Each comes with a deeper shade for the tide gauge and a pale tint for the always-on time, and every accent reads at least 7:1 against black.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
@@ -121,7 +124,19 @@ body.render #solo{display:block}
 <script>
 {
 const DEV = {45:{caseMm:45, dispMm:30.48, px:390}, 50:{caseMm:50, dispMm:33.02, px:416}};
-const ACC = '#2bd9ea', W = '#ffffff', G = '#9aa6ab', TRACK = '#2a3337', AOD = '#cfd6d8';
+const W = '#ffffff', G = '#9aa6ab', AOD = '#cfd6d8';
+/* colour options: one accent each, plus a deeper shade for the tide gauge, a pale lume tint for always-on and a dark track */
+const THEMES = [
+  {k:'aqua',     n:'Aqua',     a:'#2bd9ea', fill:'#1b8792', lume:'#c4eef2', track:'#2a3337'},
+  {k:'coral',    n:'Coral',    a:'#ff7a5c', fill:'#9e4c39', lume:'#ffdad1', track:'#3b2e2a'},
+  {k:'gold',     n:'Gold',     a:'#e5c06e', fill:'#8e7744', lume:'#f8edd6', track:'#38342c'},
+  {k:'volt',     n:'Volt',     a:'#c8f03c', fill:'#7c9525', lume:'#f0fbc8', track:'#353927'},
+  {k:'glacier',  n:'Glacier',  a:'#8ab8ff', fill:'#56729e', lume:'#deebff', track:'#2f343b'},
+  {k:'twilight', n:'Twilight', a:'#b294ff', fill:'#6e5c9e', lume:'#e9e1ff', track:'#33303b'},
+  {k:'hibiscus', n:'Hibiscus', a:'#ff5f9e', fill:'#9e3b62', lume:'#ffd2e4', track:'#3b2b31'},
+  {k:'silver',   n:'Silver',   a:'#c3ccd0', fill:'#797e81', lume:'#eef1f2', track:'#353636'}
+];
+let ACC = '#2bd9ea', TRACK = '#2a3337';
 const FF = '"Barlow Condensed","Arial Narrow",sans-serif';
 const STATES = [
   ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Dawn Patrol']
@@ -134,9 +149,13 @@ const NOTES = {
   surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
 };
 const LIT = {45:'6%', 50:'6%'};
-const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24};
+const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24, theme:'aqua'};
 /* luxury finish */
 const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538'};
+function applyTheme(k){
+  const t = THEMES.find(x => x.k === k) || THEMES[0];
+  ACC = t.a; TRACK = t.track; LUX.fill = t.fill; LUX.lume = t.lume;
+}
 const SAMPLE_UTC = Date.UTC(2026, 11, 15, 1, 24);   /* 09:24 WITA on 15 Dec 2026 */
 const clamp01 = x => Math.min(1, Math.max(0, x));
 const ease3 = x => { x = clamp01(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; };
@@ -170,6 +189,7 @@ function moonSVG(cx, cy, R, when){
   return {svg:`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#1a2224" stroke="#3a4448" stroke-width="1"/><path d="${outer} ${term}" fill="#e6ecee"/>`, age};
 }
 try{const v=parseFloat(localStorage.getItem('sfwf-pxmm'));if(v>2&&v<10)S.pxmm=v;}catch(e){}
+try{const v=localStorage.getItem('sfwf-theme');if(THEMES.some(t=>t.k===v))S.theme=v;}catch(e){}
 
 const cx2d = document.createElement('canvas').getContext('2d');
 const tw = (t,size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; return cx2d.measureText(t).width; };
@@ -259,6 +279,7 @@ function stepsEdge(d, w){
 const STEPS_NOTE = ['Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
 
 function face(state, layout, an){
+  applyTheme(S.theme);
   const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
     sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false,
     stepsN:8412, kcalN:1486, tide:0.62, sec:S.sec};
@@ -430,12 +451,12 @@ function seg(id, items, key, cast){
   g.addEventListener('click', e=>{
     const b = e.target.closest('button'); if(!b) return;
     const prev = S[key];
-    S[key] = cast(b.dataset.v); sync(); draw();
+    S[key] = cast(b.dataset.v); if(key === 'theme') save(); sync(); draw();
     if((key === 'state' && prev === 'aod' && S.state !== 'aod') || (key === 'lux' && S.lux && !prev)) play();
   });
 }
 function sync(){
-  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
+  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-theme','theme'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
     for(const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.v===String(S[key])));
   document.getElementById('pxmm').value = S.pxmm;
   document.getElementById('pxmmv').textContent = S.pxmm.toFixed(2) + ' px per mm';
@@ -449,7 +470,7 @@ function sync(){
     + (!S.lux ? '' : S.state === 'aod' ? ' Luxury finish: the always-on time glows in a soft lume tint.' : ' Luxury finish: press Raise wrist to see the one-second wake sequence.');
   document.getElementById('play').disabled = !S.lux || S.state === 'aod';
 }
-function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm));}catch(e){} }
+function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm)); localStorage.setItem('sfwf-theme', S.theme);}catch(e){} }
 
 function wrap(t, maxW){
   cx2d.font = '13.5px Barlow, sans-serif';
@@ -579,6 +600,7 @@ if(q.get('render')){
   fontsIn.then(()=>{
     const px = parseInt(q.get('px')||'390',10);
     S.lux = q.get('lux') !== '0';
+    S.theme = q.get('theme') || 'aqua';
     const t = q.get('t');
     document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'C', t == null ? null : {t: parseFloat(t)});
     document.body.dataset.ready = '1';
@@ -586,6 +608,7 @@ if(q.get('render')){
 } else {
   seg('g-state', STATES, 'state', String);
   seg('g-layout', [['C','C · Calm'],['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
+  seg('g-theme', THEMES.map(t => [t.k, `<span class="sw" style="background:${t.a}"></span>${t.n}`]), 'theme', String);
   seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
   seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);
   seg('g-lux', [['true','Luxury'],['false','Plain']], 'lux', v => v === 'true');

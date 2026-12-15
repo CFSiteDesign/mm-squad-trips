@@ -143,6 +143,23 @@ On the watch the reveal is a plain `setClip` that widens each frame, and the lin
 - **When it skips:** if you wake the watch again within 30 s, the sequence doesn't repeat. A setting turns it off.
 - **Still to test:** the frame rate on the watch.
 
+## Colour options
+
+One accent colour carries the labels, icons, step arc, seconds bead and swell line. Values stay white and units stay grey, so the face reads the same in every colour. Each option also sets a deeper shade for the tide-gauge fill (about 62% of the accent), a pale lume tint for the always-on time, and a dark track for the empty part of the arcs. See `colour-options.png`.
+
+| # | Name | Accent | Contrast on black | Gauge fill | Always-on lume | Feel |
+|---|---|---|---|---|---|---|
+| 1 | Aqua (current) | `#2BD9EA` | 12.2:1 | `#1B8792` | `#C4EEF2` | cool, sea |
+| 2 | Coral | `#FF7A5C` | 8.2:1 | `#9E4C39` | `#FFDAD1` | sunset |
+| 3 | Gold | `#E5C06E` | 12.1:1 | `#8E7744` | `#F8EDD6` | champagne, the most "luxury" |
+| 4 | Volt | `#C8F03C` | 16.0:1 | `#7C9525` | `#F0FBC8` | sport, high visibility |
+| 5 | Glacier | `#8AB8FF` | 10.4:1 | `#56729E` | `#DEEBFF` | soft blue |
+| 6 | Twilight | `#B294FF` | 8.6:1 | `#6E5C9E` | `#E9E1FF` | dusk violet |
+| 7 | Hibiscus | `#FF5F9E` | 7.4:1 | `#9E3B62` | `#FFD2E4` | island pink |
+| 8 | Silver | `#C3CCD0` | 12.9:1 | `#797E81` | `#EEF1F2` | monochrome steel |
+
+Every accent clears 7:1 against black, above the 4.5:1 that small text needs. Every gauge fill clears 3:1, the level for graphics. Tide direction never depends on colour, because the arrow and the word HIGH/LOW carry it.
+
 ## Always-on mode
 
 - Shows the time in thin type at about 124 px, and the tide line in light grey. Nothing else is shown.
@@ -155,6 +172,7 @@ On the watch the reveal is a plain `setClip` that widens each frame, and the lin
 The same settings are available in the Garmin Connect app (once the face is installed from the store as a beta) and on the watch.
 
 - **Layout:** B, steps sideways (default), or A, sun times sideways.
+- **Colour:** Aqua (default), Coral, Gold, Volt, Glacier, Twilight, Hibiscus or Silver.
 - **Spot:** Playgrounds (default), Ceningan, Uluwatu – The Peak, Uluwatu – Racetracks, Uluwatu – Outside Corner, Uluwatu – Temples, or Custom (name, latitude, longitude).
 - **Forecast source:** Auto (Dawn Patrol if the probe finds it, otherwise Stormglass), Dawn Patrol, Stormglass or Off.
 - **Stormglass API key:** phone settings only.
