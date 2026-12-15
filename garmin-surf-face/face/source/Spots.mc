@@ -42,4 +42,11 @@ module Spots {
         var v = [115.441, 115.443, 115.087];
         return v[i];
     }
+
+    // Multiplies the breaking-wave estimate in Surf.faceFeet. A starting guess:
+    // tune each spot after comparing the face with what you actually surfed.
+    function surfFactor(i as Number) as Float {
+        var v = [0.8, 0.8, 0.8];
+        return v[i];
+    }
 }

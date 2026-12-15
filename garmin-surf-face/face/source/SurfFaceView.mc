@@ -139,9 +139,11 @@ class SurfFaceView extends WatchUi.WatchFace {
         // time
         text(dc, tx, p(220), F_TIME, time, WHITE, Graphics.TEXT_JUSTIFY_CENTER);
 
-        // swell: no source yet, so dashes
+        // surf height at the spot, then swell period and direction. No source
+        // yet, so dashes. With a forecast: SURF 4-5 ft (Dawn Patrol), or
+        // SURF ~4-5 ft estimated from swell by Surf.faceFeet (Stormglass).
         row(dc, tx, p(255), [
-            ["SWELL", F_MED, ACC], [mDash, F_NUM, WHITE], ["ft", F_MED, GREY],
+            ["SURF", F_MED, ACC], [mDash, F_NUM, WHITE], ["ft", F_MED, GREY],
             [mDot, F_NUM, GREY], [mDash, F_NUM, WHITE], ["s", F_MED, GREY],
             [mDot, F_NUM, GREY], [mDash, F_NUM, WHITE]
         ], 5);

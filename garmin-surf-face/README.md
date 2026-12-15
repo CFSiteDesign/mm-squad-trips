@@ -1,6 +1,6 @@
 # Surf and fitness watch face (Instinct 3 AMOLED)
 
-A custom watch face for the Garmin Instinct 3 AMOLED 50 mm: spot, tide, swell, big time, steps sideways with a goal arc, heart rate, total kcal, and sunrise and sunset at the spot.
+A custom watch face for the Garmin Instinct 3 AMOLED 50 mm: spot, tide, surf height, big time, steps sideways with a goal arc, heart rate, total kcal, and sunrise and sunset at the spot.
 
 | Folder | What it is |
 |---|---|
@@ -19,7 +19,7 @@ A custom watch face for the Garmin Instinct 3 AMOLED 50 mm: spot, tide, swell, b
 ## What the first build shows
 
 - **Live:** time, spot name, steps with goal arc, heart rate, Garmin total kcal, and sunrise and sunset at the spot in Bali time.
-- **Dashes:** tide and swell, with `NO FORECAST YET`, until the forecast source is chosen (the probe decides between Dawn Patrol and Stormglass).
+- **Dashes:** tide and surf height, with `NO FORECAST YET`, until the forecast source is chosen (the probe decides between Dawn Patrol and Stormglass).
 - **Always-on:** thin time only, shifted a few pixels each minute; about 5% of pixels lit.
 
 ## Not yet tested on a real build

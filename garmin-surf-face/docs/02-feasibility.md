@@ -7,7 +7,7 @@ Checked on 15 Dec 2026. The cloud session that did this research could not open 
 - **Fitness fields work** with documented Garmin APIs. **Active kcal is not available** to watch faces, so that setting stays disabled.
 - **Sunrise and sunset work offline.** The face works them out from the spot's coordinates.
 - **Dawn Patrol may not be readable by another face.** It does put Surfline forecasts on Garmin watches, but nothing documents a way for a third-party watch face to read them. The probe is the test.
-- **Fallback: Stormglass.io.** It is one documented API with swell and tide, and its free tier is enough for personal use. It gives **offshore swell only**, not breaking-wave height at the break.
+- **Fallback: Stormglass.io.** It is one documented API with swell and tide, and its free tier is enough for personal use. It gives **offshore swell only**, so the watch estimates surf height at the spot from swell height and period, marked `≈`.
 
 ## Field table
 
@@ -21,8 +21,8 @@ Checked on 15 Dec 2026. The cloud session that did this research could not open 
 | Sunrise and sunset | Worked out on the watch from the spot coordinates (NOAA formula). `Weather.getSunrise`/`getSunset` (API 3.3+) as a cross-check | None | The formula is ours. **Test** once against a published table |
 | Sideways text | `Dc.drawAngledText` with a vector font, if available. Otherwise a pre-rotated bitmap digit font | None | **Test**: probe checks for vector fonts and draws a sample |
 | Tide: rising or falling, next high or low | A: Dawn Patrol complication, if published (Surfline tide, port "Shipwrecks – Lembongan"). B: Stormglass tide extremes, nearest station picked automatically | A: Soul Surfer + iPhone app. B: free tier | A: **Test** (probe). B: documented. **Test**: station name on the first call |
-| Swell height, period, direction | A: Dawn Patrol complication. B: Stormglass `swellHeight`, `swellPeriod`, `swellDirection` | As above | A: **Test** (probe). B: documented |
-| Surf height at the break | Only a Surfline-based forecast has it, so only via Dawn Patrol, and only if it publishes the value | Soul Surfer | **Test** (probe). Stormglass and Open-Meteo don't provide it |
+| Surf height at the spot | A: Dawn Patrol complication, if it publishes Surfline's surf height. B: estimated on the watch from Stormglass `swellHeight` and `swellPeriod` (Komar–Gaughan × spot factor), shown with `≈` | A: Soul Surfer + iPhone app. B: free tier | A: **Test** (probe). B: estimate; tune the spot factor against real sessions |
+| Swell period and direction | A: Dawn Patrol complication. B: Stormglass `swellPeriod`, `swellDirection` | As above | A: **Test** (probe). B: documented |
 | Forecast source and last update | Stored by the face with every fetch | None | Our own data |
 | Phone connected | `System.getDeviceSettings().phoneConnected` | None | Confirmed |
 | Last session waves and top speed | The watch's surf activity records them, but Connect IQ activity history (`UserProfile.getUserActivityHistory`) only gives type, start, duration and distance | Soul Surfer, if Dawn Patrol publishes them | **Not available** unless the probe finds a Dawn Patrol complication |
@@ -74,7 +74,7 @@ If tide or swell values appear with readable labels, use path A. Otherwise use p
 - **What it gives:**
   - Hourly marine weather for a point, including `swellHeight`, `swellPeriod`, `swellDirection`, `waveHeight` and secondary swell. Use `source=sg` for one blended value.
   - Tide extremes (high and low times and heights) from the tide station nearest to the coordinates, chosen automatically. The datum is MSL by default, or MLLW.
-- **Offshore or break-specific:** offshore. These are model values for a point, not breaking height at Playgrounds. The face labels them `SWELL`, never `SURF`.
+- **Offshore or break-specific:** offshore. These are model values for a point, not breaking height at Playgrounds. The face turns them into an estimated surf height (`SURF ≈`) with `Surf.faceFeet`.
 - **Coverage:** global, including Bali.
 - **Tide station:** picked automatically. My recollection of the API reference is that the response `meta` includes a `station` object with name, distance and source. I couldn't open the docs from here to confirm it. **Test**: log the station on the first call for each spot.
   - If it is named, show it under "About forecast".

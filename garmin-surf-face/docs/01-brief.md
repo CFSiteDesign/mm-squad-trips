@@ -33,7 +33,7 @@ These are protected in this order. When space runs out, cut from the bottom of t
 1. Time
 2. Tide: rising or falling, and the next high or low
 3. Steps, heart rate and total kcal (number **and** label)
-4. Swell or surf height, period and direction
+4. Surf height at the spot, with the swell's period and direction
 5. Sunrise and sunset
 6. Spot name, forecast source and age, step-goal progress
 
@@ -48,7 +48,7 @@ B mirrors your current face: steps read sideways up the left edge, and sunrise a
 | Centre | Time `HH:MM` | 146 px bold, white, centred at x 205, y 220 (≈ 8.5 mm digits on 50 mm) |
 | Left edge | Steps, sideways (reads upwards), shoe icon at the bottom | 34 px bold, white, baseline at x 45, centred at y 200 |
 | Left rim | Step-goal arc | radius 184, 6 px stroke, from 214° (bottom) to 146° (top); fills upwards in accent over a dark track |
-| Below time | `SWELL 3.2 ft · 14 s · SSW` (or `SURF 2–3 ft · 14 s · SSW`) | label 23 px accent, values 34 px white, units 23 px grey, centred at x 205, y 255 |
+| Below time | `SURF ≈4–5 ft · 14 s · SSW` (estimate from swell), or `SURF 4–5 ft · 14 s · SSW` (Surfline forecast via Dawn Patrol) | label 23 px accent, values 34 px white, units 23 px grey, centred at x 205, y 255 |
 | Status | Source · age, e.g. `SG · 25m`; a phone-off icon when disconnected | 21 px grey (white when stale or offline), x 205, y 279 |
 | Lower row | `♥ BPM` and `🔥 TOTAL KCAL` labels, with numbers below | labels 23 px accent (y 304), numbers 38 px white (y 338), columns at x 132 and 266 |
 | Bottom | `05:54 ☀ 18:32`: sunrise, sun icon, sunset | 24 px semibold white, icon accent, centred at x 195, y 370 |
@@ -81,7 +81,11 @@ The probe build checks which of these your watch supports.
 - **Spot time.** Tide, sunrise and sunset are shown in the selected spot's local time. All three default spots are on WITA (UTC+8, no daylight saving). If the watch's own time zone is different, append `WITA` to the tide time.
 - **Sunrise and sunset.** Work them out on the watch from the spot's coordinates, using the standard NOAA solar formula (zenith 90.833°). This needs no phone, GPS or network, works in the simulator, and the result only changes once a day. Garmin's `Weather.getSunrise`/`getSunset` can return nothing when the phone hasn't supplied a location, so it's only used as a cross-check. As a sanity check, the formula gives 05:54 and 18:32 for Playgrounds on 15 Dec 2026, and your current Garmin face showed 05:55 and 18:33. **Optional:** a "first light" setting (civil dawn, about 23 min before sunrise) for dawn sessions.
 - **Missing data is a dash.** Show `—`, never `0` or `0.0`. This applies to swell, tide, heart rate and any other value.
-- **SURF vs SWELL.** `SURF` means the forecast breaking-wave height at the break, and only a Surfline-based source provides it. `SWELL` means offshore swell from a wave model. When both exist, show SURF in the row; period and direction always belong to the primary swell.
+- **Surf height, not swell.** The row shows `SURF`: the height of the breaking wave faces at the spot, then the swell's period and direction.
+  - **From Dawn Patrol:** it's Surfline's forecast for the break, shown as is.
+  - **From Stormglass (swell only):** the watch estimates it with Komar and Gaughan's breaking-wave formula, Hb = 0.39 g^0.2 (T H0²)^0.4, times a factor for each spot, and marks it `≈`. 3.2 ft at 14 s gives 5.7 ft at a fully exposed break, so `≈4–5 ft` with the starting factor of 0.8.
+  - **Spot factor:** the 0.8 is a guess. Tune each spot after comparing the face with real sessions.
+  - **Ranges:** shown in 1 ft steps up to 6 ft, then 2 ft steps.
 - **Offline first.** Each fetch stores 72 h of tide turns and 48 h of hourly swell. The face always shows the cached value for the current hour, so a disconnected watch keeps moving through the forecast. Tide turns are predictions and stay correct offline. When the cache no longer covers the current hour, the value becomes a dash.
 - **Forecast age.** The status row shows the source and the time since the last fetch, e.g. `SG · 25m` means Stormglass, fetched 25 minutes ago. It turns white once the forecast is more than 6 h old, and when the phone is disconnected it also shows a phone-off icon. The full source name, last update time (spot time) and tide station are listed under "About forecast" in settings.
 - **Calories.** The default is `TOTAL KCAL`, Garmin's daily total of resting plus active. The `Active kcal` option is shown disabled with this text: *"Not available: Garmin only shares the day's total calories with watch faces on Instinct 3 AMOLED."*
@@ -138,6 +142,6 @@ Remove or shrink items in this order:
 1. The forecast source and age move to settings and only appear when stale or offline.
 2. The spot name is shortened (`PLAYGRNDS`) or hidden. It is always in settings.
 3. The step-goal arc gets shorter or thinner.
-4. The swell direction is dropped before swell height and period.
+4. The swell direction is dropped before surf height and period.
 
 Never removed: the time, the tide line, and the steps, heart rate and kcal numbers, plus the `TOTAL KCAL` label, and sunrise and sunset.

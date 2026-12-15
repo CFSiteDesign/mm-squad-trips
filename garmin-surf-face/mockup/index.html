@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surf and fitness watch face mock-up</title>
-<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and surf-height states, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
+<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and Dawn Patrol states, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -100,15 +100,15 @@ body.render #solo{display:block}
 <h2>Reading the face</h2>
 <ul class="tight">
 <li><b>Tide without colour.</b> The tide arrow points up when the tide is rising and down when it is falling, and the word after it names the next turn. A rising tide always reads "▲ HIGH" and a falling tide reads "▼ LOW".</li>
-<li><b>Dashes mean missing data.</b> A missing swell reads "— ft", never "0.0 ft", so it can't be mistaken for flat surf.</li>
-<li><b>Age, not just source.</b> The middle of the line under the swell names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
+<li><b>Dashes mean missing data.</b> A missing surf height reads "— ft", never "0 ft", so it can't be mistaken for flat surf.</li>
+<li><b>Age, not just source.</b> The line under the surf height names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
 <li><b>Sunrise and sunset</b> read left to right along the bottom in layout B ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
 <li><b>Steps sideways (layout B)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
-<li><b>SURF and SWELL are different numbers.</b> SURF is the breaking-wave height at the spot, from a Surfline-based forecast. SWELL is offshore swell from a wave model. The face only shows SURF when the source really provides it.</li>
+<li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
-<p class="src">Sample values: 09:24, 8,412 of 10,000 steps, 72 bpm, 1,486 total kcal, tide rising to high at 10:42, swell 3.2 ft at 14 s from SSW, Stormglass forecast fetched 25 minutes ago, sunrise 05:54 and sunset 18:32 (Playgrounds, mid-December).</p>
+<p class="src">Sample values: 09:24, 8,412 of 10,000 steps, 72 bpm, 1,486 total kcal, tide rising to high at 10:42, surf about 4–5 ft from 3.2 ft swell at 14 s from SSW, Stormglass forecast fetched 25 minutes ago, sunrise 05:54 and sunset 18:32 (Playgrounds, mid-December).</p>
 </main>
 
 <div id="solo"></div>
@@ -119,14 +119,14 @@ const DEV = {45:{caseMm:45, dispMm:30.48, px:390}, 50:{caseMm:50, dispMm:33.02, 
 const ACC = '#2bd9ea', W = '#ffffff', G = '#9aa6ab', TRACK = '#2a3337', AOD = '#cfd6d8';
 const FF = '"Barlow Condensed","Arial Narrow",sans-serif';
 const STATES = [
-  ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Surf height']
+  ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Dawn Patrol']
 ];
 const NOTES = {
-  normal:'Stormglass fallback: offshore swell, tide from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch for the spot. Layout B is recommended; A is the alternative you suggested.',
+  normal:'Stormglass fallback: the watch estimates surf height at the spot from the offshore swell and its period (≈ marks the estimate). Tide comes from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch. Layout B is recommended; A is the alternative you suggested.',
   aod:'Always-on: time and tide only, thin type, layout shifted a few pixels every minute. Measured lit pixels: about LIT of the screen.',
   offline:'Phone disconnected for 3 hours: the cached forecast for this hour stays visible with its age and a phone-off mark.',
   nodata:'Before the first forecast arrives, or when the cache has run out: dashes, never zeros.',
-  surf:'Only if Dawn Patrol publishes a readable surf height: SURF is breaking-wave height at the break (Surfline via Dawn Patrol).'
+  surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
 };
 const LIT = {45:'6%', 50:'6%'};
 const S = {state:'normal', layout:'B', size:50, zoom:1, pxmm:5.0};
@@ -183,7 +183,8 @@ function sideways(parts, gap){
 function face(state, layout){
   const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
     sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false};
-  if(state==='surf'){d.surf='2–3'; d.src='DP';}
+  d.surf = '4–5'; d.est = true;          /* 3.2 ft at 14 s, Komar–Gaughan x spot factor 0.8 = 4.6 ft */
+  if(state==='surf'){d.est=false; d.src='DP';}
   if(state==='offline'){d.off=true; d.age='3h';}
   if(state==='nodata'){d.next=null; d.sw=null; d.src=null;}
   let s = `<circle cx="195" cy="195" r="195" fill="#000"/>`;
@@ -211,14 +212,13 @@ function face(state, layout){
   /* time */
   s += txt(TX, L.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
   A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
-  /* swell or surf */
+  /* surf height at the spot, then the swell's period and direction */
   const dash = ['—',34,700,W], dot = ['·',30,700,G];
-  const lab = d.surf ? 'SURF' : 'SWELL';
   const sr = d.sw
-    ? row(TX, L.swell, [[lab,23,600,ACC],[d.surf || d.sw[0],34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]], 5)
-    : row(TX, L.swell, [['SWELL',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
+    ? row(TX, L.swell, [['SURF',23,600,ACC]].concat(d.est ? [['≈',30,700,G]] : []).concat([[d.surf,34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]]), 5)
+    : row(TX, L.swell, [['SURF',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
   s += sr.svg;
-  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', d.surf ? 'Surf' : 'Swell', d.surf ? 'breaking height at the break · swell period · direction' : (d.sw ? 'offshore height · period · direction' : 'missing values show dashes')];
+  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', !d.sw ? 'missing values show dashes' : d.est ? 'wave faces at the spot, estimated from 3.2 ft swell · swell period · direction' : 'Surfline forecast for the break · swell period · direction'];
   /* forecast source and age */
   let st;
   if(!d.src) st = row(TX, L.status, [['NO FORECAST YET',21,600,G]]);
@@ -384,8 +384,8 @@ const FIELDS = [
   ['Total kcal','ActivityMonitor info: calories (the day so far, resting + active)','None','test','Documented. Compare once with Garmin Connect'],
   ['Active kcal','Not exposed to watch faces: no field and no complication','—','no','Not available. Setting stays disabled'],
   ['Tide: rising or falling, next high or low','A: Dawn Patrol complication (Surfline tide, port "Shipwrecks – Lembongan"). B: Stormglass tide extremes, nearest station chosen automatically','A: Soul Surfer + iPhone app. B: free, 10 requests a day, personal use','test','A: probe test. B: check the station name on the first call'],
-  ['Swell height, period, direction','A: Dawn Patrol complication. B: Stormglass swellHeight, swellPeriod, swellDirection (offshore model)','As above','test','A: probe test. B: documented'],
-  ['Surf height at the break','Only from a Surfline-based source, so only via Dawn Patrol if it publishes it','Soul Surfer','test','Probe test. Stormglass and Open-Meteo do not provide it'],
+  ['Surf height at the spot','A: Dawn Patrol complication, if it publishes Surfline\'s surf height. B: estimated on the watch from Stormglass swellHeight and swellPeriod (Komar–Gaughan breaking-wave formula × a spot factor), shown with ≈','A: Soul Surfer + iPhone app. B: free','test','A: probe test. B: estimate, tune the spot factor against real sessions'],
+  ['Swell period and direction','A: Dawn Patrol complication. B: Stormglass swellPeriod, swellDirection (offshore model)','As above','test','A: probe test. B: documented'],
   ['Sideways text (steps or sun times)','Rotated text with one of Garmin\'s vector fonts if the watch has them, otherwise a small pre-rotated digit font built into the face','None','test','Probe checks for vector fonts and draws a sideways sample'],
   ['Sunrise and sunset','Worked out on the watch from the spot coordinates (standard solar formula), so no phone or GPS is needed. Garmin\'s Weather.getSunrise / getSunset can return nothing without a phone location','None','test','Formula is ours. Check once against a published sunrise table'],
   ['Source and last update','Stored by the face with each fetch','None','ok','Our own data'],
@@ -394,7 +394,7 @@ const FIELDS = [
 ];
 document.querySelector('#fields tbody').innerHTML = FIELDS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]}">${r[4]}</span></td></tr>`).join('');
 
-const SIZES = [['Time',146,700],['Tide row',38,700],['Heart rate and kcal numbers (B)',38,700],['Steps, sideways (B)',34,700],['Swell values',34,700],['Sunrise, sunset (B: bottom row, A: sideways)',24,600],['Fitness labels incl. TOTAL KCAL',23,600],['Spot name',24,600],['Source · age',21,600]];
+const SIZES = [['Time',146,700],['Tide row',38,700],['Heart rate and kcal numbers (B)',38,700],['Steps, sideways (B)',34,700],['Surf row values',34,700],['Sunrise, sunset (B: bottom row, A: sideways)',24,600],['Fitness labels incl. TOTAL KCAL',23,600],['Spot name',24,600],['Source · age',21,600]];
 function sizes(){
   const d45 = 390/30.48, d50 = 416/33.02;
   document.querySelector('#sizes tbody').innerHTML = SIZES.map(([n,px,wt])=>{

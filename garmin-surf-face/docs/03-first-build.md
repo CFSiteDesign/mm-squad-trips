@@ -29,7 +29,7 @@ The plan is to start with what is certain (Garmin's fitness fields), test the un
 
 **Scope:**
 
-- Layout B at 416 px: time, tide row, swell row, status row, steps sideways with goal arc, HR and total kcal, sunrise and sunset along the bottom.
+- Layout B at 416 px: time, tide row, surf row, status row, steps sideways with goal arc, HR and total kcal, sunrise and sunset along the bottom.
 - With no forecast yet, the surf rows show dashes and `NO FORECAST YET`.
 - Sunrise and sunset come from the NOAA formula for the selected spot, cached per day.
 - Always-on mode: thin time and tide line, 8-step pixel shift, under 10% lit.
@@ -94,7 +94,10 @@ Fonts are Barlow Condensed rendered to bitmap fonts at the mock-up's exact sizes
   - Weather point at the spot's swell point: `swellHeight`, `swellPeriod`, `swellDirection`, `source=sg`, next 48 h.
   - Tide extremes at the tide point: next 3 days, once a day.
 - Trim the replies to `{fetchedAt, src, station, tides:[[t,isHigh,h]...], swell:[[t,h,p,dir]...]}` and save them to `Application.Storage`.
-- The face reads the cache: the current hour's swell; tide direction from the next turn; age = now − fetchedAt.
+- The face reads the cache:
+  - Surf height: the current hour's swell, through `Surf.faceFeet` × `Spots.surfFactor`, shown as `SURF ≈4–5 ft`.
+  - Tide direction: from the next turn.
+  - Age: now − fetchedAt.
 - API key and spot are set in phone settings. That needs the face installed as a **beta** from the Connect IQ store (`04-mac-setup.md`).
 - If replies hit the background memory limit (error -403), add a tiny proxy that trims them.
 
