@@ -66,6 +66,23 @@ In layout A, sunrise and sunset read upwards along the left edge (`05:54 ☀ 18:
 - Heart rate and kcal get larger numbers.
 - The goal arc shows step progress without reading digits.
 
+### Option C: Calm (fewer rows, more black)
+
+C keeps B's edges (steps sideways with the goal arc on the left, the tide gauge on the right) and the same time, tide and surf rows. It takes out what makes B busy:
+
+| Change from B | Why it feels calmer |
+|---|---|
+| The spot name moves from the top to a grey caption under the surf row (`PLAYGROUNDS`, letter-spaced) | The top holds one line (the tide), and the spot now labels the surf it belongs to |
+| The source · age line goes; it comes back beside the spot only when the forecast is over an hour old or the phone is off (`⊘ PLAYGROUNDS · 3h old`), or as `PLAYGROUNDS · NO FORECAST YET` | One fewer line most of the time; the source and fetch time live in settings |
+| The `♥ BPM` / `🔥 TOTAL KCAL` label row goes: each reads icon, number, small grey unit (`♥ 72 bpm`, `🔥 1,486 kcal`) | One fewer row, and no capital labels competing with the numbers |
+| Luxury finish: the 60 minute ticks become 12 hour marks, and the gauge loses its `H` / `L` letters (high is at the top, low at the bottom) | Quieter edge |
+
+Text rows go from 8 in B to 6. Spec on the 390 grid: tide y 96, time y 216, surf y 256, spot caption y 284 (21 px), heart rate and kcal y 328 (numbers 38 px bold, units 21 px grey, groups centred at x 124 and x 262), sun row y 370.
+
+**The trade-off:** the kcal label shortens from `TOTAL KCAL` to `kcal`. It is still Garmin's daily total (resting + active), and the Calories setting says so. If you want the word TOTAL on the face, B keeps it.
+
+The face code in `face/` draws B today. Moving it to C is a small change to `onUpdate`: different y values, and two rows removed.
+
 ## Sideways text on the watch
 
 Garmin's standard text drawing doesn't rotate, so sideways text needs one of these:
@@ -177,4 +194,4 @@ Remove or shrink items in this order:
 3. The step-goal arc gets shorter or thinner.
 4. The swell direction is dropped before surf height and period.
 
-Never removed: the time, the tide line, and the steps, heart rate and kcal numbers, plus the `TOTAL KCAL` label, and sunrise and sunset.
+Never removed: the time, the tide line, and the steps, heart rate and kcal numbers, plus a kcal label, and sunrise and sunset. B spells it `TOTAL KCAL`; C, the calm layout, already applies steps 1 and 2 above and shortens the label to `kcal`.

@@ -104,11 +104,12 @@ body.render #solo{display:block}
 <ul class="tight">
 <li><b>Tide without colour.</b> The tide arrow points up when the tide is rising and down when it is falling, and the word after it names the next turn. A rising tide always reads "▲ HIGH" and a falling tide reads "▼ LOW".</li>
 <li><b>Dashes mean missing data.</b> A missing surf height reads "— ft", never "0 ft", so it can't be mistaken for flat surf.</li>
-<li><b>Age, not just source.</b> The line under the surf height names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
-<li><b>Sunrise and sunset</b> read left to right along the bottom in layout B ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
-<li><b>Steps sideways (layout B)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
+<li><b>Age, not just source.</b> In layouts A and B, the line under the surf height names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). Layout C shows only the spot there, and adds the age once the forecast is over an hour old or the phone is off ("PLAYGROUNDS · 3h old"). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
+<li><b>Sunrise and sunset</b> read left to right along the bottom in layouts B and C ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
+<li><b>Calm layout (C).</b> The same face with less on it: the spot name moves under the surf row as a quiet caption, the source and age line and the BPM / TOTAL KCAL label row go, and heart rate and kcal read as icon, number and a small unit. With the luxury finish, the edge carries 12 hour marks instead of 60 ticks. Eight text rows become six.</li>
+<li><b>Steps sideways (layouts B and C)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
 <li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
-<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round a fine minute track, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a wave rolls through the surf row as it fades in. The time never moves, so it can always be read at a glance.</li>
+<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a wave rolls through the surf row as it fades in. The time never moves, so it can always be read at a glance.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
@@ -126,14 +127,14 @@ const STATES = [
   ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Dawn Patrol']
 ];
 const NOTES = {
-  normal:'Stormglass fallback: the watch estimates surf height at the spot from the offshore swell and its period (≈ marks the estimate). Tide comes from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch. Layout B is recommended; A is the alternative you suggested.',
+  normal:'Stormglass fallback: the watch estimates surf height at the spot from the offshore swell and its period (≈ marks the estimate). Tide comes from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch. Layout C is the calm one: fewer rows and labels, more black. B keeps every label; A is the alternative you suggested.',
   aod:'Always-on: time and tide only, thin type, layout shifted a few pixels every minute. Measured lit pixels: about LIT of the screen.',
   offline:'Phone disconnected for 3 hours: the cached forecast for this hour stays visible with its age and a phone-off mark.',
   nodata:'Before the first forecast arrives, or when the cache has run out: dashes, never zeros.',
   surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
 };
 const LIT = {45:'6%', 50:'6%'};
-const S = {state:'normal', layout:'B', size:50, zoom:1, pxmm:5.0, lux:true, sec:24};
+const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24};
 /* luxury finish */
 const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538'};
 const SAMPLE_UTC = Date.UTC(2026, 11, 15, 1, 24);   /* 09:24 WITA on 15 Dec 2026 */
@@ -191,7 +192,8 @@ function txt(x,y,t,size,wt,fill,anchor='middle',extra=''){
 }
 /* a row of [text,size,weight,fill] or {icon,w,h,c} pieces centred on x */
 function row(x,y,parts,gap=6){
-  const ws = parts.map(p=>p.icon? p.w : tw(p[0],p[1],p[2]));
+  const ls = p => { const m = /letter-spacing="([\d.]+)"/.exec(p[4]||''); return m ? parseFloat(m[1])*(p[0].length - 1) : 0; };
+  const ws = parts.map(p=>p.icon? p.w : tw(p[0],p[1],p[2]) + ls(p));
   let total = ws.reduce((a,b)=>a+b,0) + gap*(parts.length-1);
   let cur = x - total/2, out = '';
   parts.forEach((p,i)=>{
@@ -203,6 +205,7 @@ function row(x,y,parts,gap=6){
 }
 
 const L = {spot:60, tide:103, time:220, swell:255, status:279, lab:304, num:338, bar:345, bot:370};
+const LC = {tide:96, time:216, surf:256, spot:284, fit:328, bot:370};   /* layout C: fewer rows, more black */
 const TX = 205;          /* time, swell and status sit a little right of centre, clear of the side strip */
 const STRIP = {x:45, y:200};
 const COLX = [118,195,272];
@@ -216,6 +219,33 @@ function sideways(parts, gap){
   const r = row(0, 0, parts, gap);
   return {svg:`<g transform="translate(${STRIP.x} ${STRIP.y}) rotate(-90)">${r.svg}</g>`, w:r.w};
 }
+
+/* the wake sequence's wave: a curl that runs along under the surf row */
+function waveSVG(wave, yb){
+  const X = wave.x;
+  return `<defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="${X - 190}" x2="${X}" y1="0" y2="0"><stop offset="0" stop-color="${ACC}" stop-opacity="0"/><stop offset="1" stop-color="${ACC}"/></linearGradient></defs>`
+    + `<g opacity="${wave.o.toFixed(2)}" fill="none" stroke-linecap="round">`
+    + `<path d="M${X - 190} ${yb} C${X - 120} ${yb} ${X - 66} ${yb - 2} ${X - 34} ${yb - 15} C${X - 16} ${yb - 25} ${X + 6} ${yb - 24} ${X + 5} ${yb - 11} C${X + 4} ${yb - 4} ${X - 7} ${yb - 4} ${X - 9} ${yb - 10}" stroke="url(#wg)" stroke-width="3.6"/>`
+    + `<path d="M${X - 120} ${yb + 7} C${X - 80} ${yb + 7} ${X - 50} ${yb + 6} ${X - 26} ${yb + 2}" stroke="${W}" stroke-opacity="0.55" stroke-width="1.6"/></g>`;
+}
+/* surf height at the spot, then the swell's period and direction */
+function surfRow(d, y){
+  const dash = ['—',34,700,W], dot = ['·',30,700,G];
+  return d.sw
+    ? row(TX, y, [['SURF',23,600,ACC]].concat(d.est ? [['≈',30,700,G]] : []).concat([[d.surf,34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]]), 5)
+    : row(TX, y, [['SURF',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
+}
+function surfNote(d){
+  return !d.sw ? 'missing values show dashes' : d.est ? 'wave faces at the spot, estimated from 3.2 ft swell · swell period · direction' : 'Surfline forecast for the break · swell period · direction';
+}
+/* steps sideways on the left, with the goal as an arc along the edge (layouts B and C) */
+function stepsEdge(d, w){
+  let s = sideways([{icon:'steps',w:22,h:16,c:ACC},[d.steps,34,700,W]], 7).svg;
+  s += `<path d="${arcPath(184, 214, 146)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
+  if(w.steps > 0.005) s += `<path d="${arcPath(184, 214, 214 - 68*clamp01(w.steps))}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
+  return s;
+}
+const STEPS_NOTE = ['Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
 
 function face(state, layout, an){
   const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
@@ -241,10 +271,12 @@ function face(state, layout, an){
     A.shift = [300,330,'R','Burn-in shift','the whole layout moves a few pixels every minute'];
     return {svg:s, A};
   }
+  const calm = layout === 'C';
   if(lux){
-    /* minute track: 60 fine ticks round the edge, longer every 5 minutes */
+    /* minute track: 60 fine ticks round the edge, longer every 5 minutes (C: the 12 hour marks only) */
     for(let i = 0; i < 60; i++){
       const maj = i % 5 === 0, a = 90 - i*6;
+      if(calm && !maj) continue;
       const [x0,y0] = polar(maj ? 188 : 190.5, a), [x1,y1] = polar(194, a);
       s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${maj ? LUX.tickMaj : LUX.tick}" stroke-width="${maj ? 2.4 : 1.4}"/>`;
     }
@@ -260,13 +292,53 @@ function face(state, layout, an){
       s += `<line x1="${nx0.toFixed(1)}" y1="${ny0.toFixed(1)}" x2="${nx1.toFixed(1)}" y2="${ny1.toFixed(1)}" stroke="${W}" stroke-width="3.4" stroke-linecap="round"/>`;
     }
     const [hx,hy] = polar(167, 29), [lx,ly] = polar(167, -29);
-    s += txt(hx, hy + 5, 'H', 15, 600, G) + txt(lx, ly + 5, 'L', 15, 600, G);
-    A.gauge = [379, 195, 'R', 'Tide gauge', d.next ? 'how far the tide is between low (L) and high (H) · the white mark moves as the tide does' : 'empty until there is tide data'];
+    if(!calm) s += txt(hx, hy + 5, 'H', 15, 600, G) + txt(lx, ly + 5, 'L', 15, 600, G);
+    A.gauge = [379, 195, 'R', 'Tide gauge', !d.next ? 'empty until there is tide data' : calm ? 'how far the tide is from low (bottom) to high (top) · the white mark moves as the tide does' : 'how far the tide is between low (L) and high (H) · the white mark moves as the tide does'];
     /* seconds bead */
     const [bx,by] = polar(191, 90 - w.bead);
     s += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="3.3" fill="${ACC}"/>`;
     const [tx0,ty0] = polar(191, -63);
-    A.bead = [tx0, ty0, 'R', 'Seconds', 'awake only: a bead steps round the minute track · on waking it flies a full lap first'];
+    A.bead = [tx0, ty0, 'R', 'Seconds', 'awake only: a bead steps round the edge, once a second · on waking it flies a full lap first'];
+  }
+  const sunParts = [[d.rise,24,600,W],{icon:'sun',w:28,h:17,c:ACC},[d.set,24,600,W]];
+  if(calm){
+    /* C · Calm: tide alone at the top, spot name moves under the surf row, no label row */
+    let tr;
+    if(d.next) tr = row(195, LC.tide, [{icon:d.rising?'up':'down', w:26, h:28, c:W},[d.next,38,700,W],[d.at,38,700,W]], 9);
+    else tr = row(195, LC.tide, [['TIDE',26,600,ACC],['—',38,700,W]], 10);
+    s += tr.svg;
+    A.tide = [195 + tr.w/2 + 4, LC.tide - 13, 'R', 'Tide', d.next ? 'rising ▲ · next high at 10:42, spot time (WITA)' : 'no tide data: dash'];
+    if(lux) s += txt(TX, LC.time + 3, d.time, 146, 700, LUX.shadow, 'middle', 'letter-spacing="-1"');
+    s += txt(TX, LC.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
+    A.time = [TX - tw(d.time,146,700)/2 + 8, LC.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
+    const sr = surfRow(d, LC.surf);
+    if(w.wave) s += waveSVG(w.wave, LC.surf + 7);
+    s += `<g opacity="${w.fade.toFixed(2)}">` + sr.svg + '</g>';
+    A.swell = [TX + sr.w/2 + 4, LC.surf - 11, 'R', 'Surf height', surfNote(d)];
+    /* spot name as a quiet caption; source and age only when they matter */
+    const cap = [d.spot, 21, 600, G, 'letter-spacing="2"'];
+    let sp;
+    if(!d.src) sp = row(TX, LC.spot, [cap, ['· NO FORECAST YET',21,600,G]], 6);
+    else if(d.off) sp = row(TX, LC.spot, [{icon:'phoneOff',w:18,h:18,c:W}, cap, [`· ${d.age} old`,21,600,W]], 6);
+    else sp = row(TX, LC.spot, [cap], 6);
+    s += `<g opacity="${w.fade.toFixed(2)}">` + sp.svg + '</g>';
+    A.spot = [TX - sp.w/2 - 4, LC.spot - 7, 'L', 'Spot', !d.src ? 'Playgrounds · no forecast cached yet'
+      : d.off ? 'Playgrounds · phone off, forecast fetched 3 h ago' : 'Playgrounds, Nusa Lembongan · change in settings · source and fetch time are in settings, and appear here only once the forecast is over an hour old'];
+    /* steps on the left edge, as on your current face */
+    s += stepsEdge(d, w);
+    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', ...STEPS_NOTE];
+    /* heart rate and kcal: icon, number, small unit; no label row */
+    const hr = row(124, LC.fit, [{icon:'heart',w:18,h:17,c:ACC},[d.hr,38,700,W],['bpm',21,600,G]], 6);
+    const kc = row(262, LC.fit, [{icon:'flame',w:16,h:19,c:ACC},[d.kcal,38,700,W],['kcal',21,600,G]], 6);
+    s += hr.svg + kc.svg;
+    A.hr = [124 - hr.w/2 - 3, LC.fit - 10, 'L', 'Heart rate', 'beats per minute, live'];
+    A.kcal = [262 + kc.w/2 + 3, LC.fit - 10, 'R', 'kcal (total)', "Garmin's daily total: resting + active · settings explain it"];
+    /* sunrise and sunset along the bottom */
+    const sun = row(195, LC.bot, sunParts, 8);
+    s += sun.svg;
+    A.rise = [195 - sun.w/2 - 3, LC.bot - 8, 'L', 'Sunrise', 'at the spot, in spot time · worked out on the watch'];
+    A.set = [195 + sun.w/2 + 3, LC.bot - 8, 'R', 'Sunset', 'same, from the spot coordinates'];
+    return {svg:s, A};
   }
   /* spot */
   s += txt(195, L.spot, d.spot, 24, 600, ACC, 'middle', 'letter-spacing="1.5"');
@@ -282,19 +354,10 @@ function face(state, layout, an){
   s += txt(TX, L.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
   A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
   /* surf height at the spot, then the swell's period and direction */
-  const dash = ['—',34,700,W], dot = ['·',30,700,G];
-  const sr = d.sw
-    ? row(TX, L.swell, [['SURF',23,600,ACC]].concat(d.est ? [['≈',30,700,G]] : []).concat([[d.surf,34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]]), 5)
-    : row(TX, L.swell, [['SURF',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
-  if(w.wave){
-    const X = w.wave.x, yb = 262;
-    s += `<defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="${X - 190}" x2="${X}" y1="0" y2="0"><stop offset="0" stop-color="${ACC}" stop-opacity="0"/><stop offset="1" stop-color="${ACC}"/></linearGradient></defs>`;
-    s += `<g opacity="${w.wave.o.toFixed(2)}" fill="none" stroke-linecap="round">`
-      + `<path d="M${X - 190} ${yb} C${X - 120} ${yb} ${X - 66} ${yb - 2} ${X - 34} ${yb - 15} C${X - 16} ${yb - 25} ${X + 6} ${yb - 24} ${X + 5} ${yb - 11} C${X + 4} ${yb - 4} ${X - 7} ${yb - 4} ${X - 9} ${yb - 10}" stroke="url(#wg)" stroke-width="3.6"/>`
-      + `<path d="M${X - 120} ${yb + 7} C${X - 80} ${yb + 7} ${X - 50} ${yb + 6} ${X - 26} ${yb + 2}" stroke="${W}" stroke-opacity="0.55" stroke-width="1.6"/></g>`;
-  }
+  const sr = surfRow(d, L.swell);
+  if(w.wave) s += waveSVG(w.wave, L.swell + 7);
   s += `<g opacity="${w.fade.toFixed(2)}">` + sr.svg + '</g>';
-  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', !d.sw ? 'missing values show dashes' : d.est ? 'wave faces at the spot, estimated from 3.2 ft swell · swell period · direction' : 'Surfline forecast for the break · swell period · direction'];
+  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', surfNote(d)];
   /* forecast source and age */
   let st;
   if(!d.src) st = row(TX, L.status, [['NO FORECAST YET',21,600,G]]);
@@ -303,14 +366,10 @@ function face(state, layout, an){
   s += `<g opacity="${w.fade.toFixed(2)}">` + st.svg + '</g>';
   A.status = [TX + st.w/2 + 4, L.status - 7, 'R', 'Source · age', !d.src ? 'no forecast cached yet' : d.off ? 'phone off, forecast fetched 3 h ago' : d.src==='DP' ? 'Dawn Patrol, fetched 25 min ago' : 'Stormglass, fetched 25 min ago'];
 
-  const sunParts = [[d.rise,24,600,W],{icon:'sun',w:28,h:17,c:ACC},[d.set,24,600,W]];
   if(layout==='B'){
     /* steps sideways on the left, with the goal as an arc along the edge */
-    const sw = sideways([{icon:'steps',w:22,h:16,c:ACC},[d.steps,34,700,W]], 7);
-    s += sw.svg;
-    s += `<path d="${arcPath(184, 214, 146)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
-    if(w.steps > 0.005) s += `<path d="${arcPath(184, 214, 214 - 68*clamp01(w.steps))}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
-    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', 'Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
+    s += stepsEdge(d, w);
+    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', ...STEPS_NOTE];
     /* heart rate and total kcal */
     const FX = [132, 266];
     s += row(FX[0], L.lab, [{icon:'heart',w:18,h:17,c:ACC},['BPM',23,600,ACC]], 5).svg;
@@ -347,7 +406,7 @@ function face(state, layout, an){
 }
 
 function faceSVG(state, px, layout, an){
-  const f = face(state, layout || 'B', an);
+  const f = face(state, layout || 'C', an);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 390 390"><defs><clipPath id="cc"><circle cx="195" cy="195" r="195"/></clipPath></defs><g clip-path="url(#cc)">${f.svg}</g></svg>`;
 }
 
@@ -512,12 +571,12 @@ if(q.get('render')){
     const px = parseInt(q.get('px')||'390',10);
     S.lux = q.get('lux') !== '0';
     const t = q.get('t');
-    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'B', t == null ? null : {t: parseFloat(t)});
+    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'C', t == null ? null : {t: parseFloat(t)});
     document.body.dataset.ready = '1';
   });
 } else {
   seg('g-state', STATES, 'state', String);
-  seg('g-layout', [['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
+  seg('g-layout', [['C','C · Calm'],['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
   seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
   seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);
   seg('g-lux', [['true','Luxury'],['false','Plain']], 'lux', v => v === 'true');
