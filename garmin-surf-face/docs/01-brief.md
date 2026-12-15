@@ -130,8 +130,11 @@ These add character without costing readability. The time never moves or hides, 
 | 0–0.45 s | Steps arc and tide gauge sweep to full (ease out), like a car's instrument needles on start-up |
 | 0.45–0.95 s | Both gauges settle back to their real values |
 | 0.1–0.8 s | Steps and kcal count up from 0 |
-| 0.02–0.78 s | A curling wave line rolls left to right through the surf row, then fades |
-| 0.35–0.75 s | Surf row and source/age fade in behind the wave |
+| 0.08–0.7 s | One thin accent line (1.6 px) draws in under the surf row from left to right, with a low swell crest (4 px high) at its leading edge. The surf values appear behind the crest, as if it writes them in |
+| 0.7–1.0 s | The line fades out, leaving the surf row as normal |
+| 0.35–0.75 s | Source/age (B) or the spot caption (C) fades in |
+
+On the watch the reveal is a plain `setClip` that widens each frame, and the line is about 60 short `drawLine` segments; dimming it means drawing in a darker shade of the accent, as the background is black.
 
 **On the watch:**
 - **Animation window:** watch faces may use timers and animations only in high-power mode, about 10 s after a wrist raise or button press.

@@ -109,7 +109,7 @@ body.render #solo{display:block}
 <li><b>Calm layout (C).</b> The same face with less on it: the spot name moves under the surf row as a quiet caption, the source and age line and the BPM / TOTAL KCAL label row go, and heart rate and kcal read as icon, number and a small unit. With the luxury finish, the edge carries 12 hour marks instead of 60 ticks. Eight text rows become six.</li>
 <li><b>Steps sideways (layouts B and C)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
 <li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
-<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a wave rolls through the surf row as it fades in. The time never moves, so it can always be read at a glance.</li>
+<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a single thin swell line runs under the surf row, writing in the numbers as its crest passes, then fades away. The time never moves, so it can always be read at a glance.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
@@ -145,13 +145,14 @@ const polar = (r, deg) => { const a = deg*Math.PI/180; return [195 + r*Math.cos(
 const grp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /* wake sequence values at t seconds after waking; null = settled */
 function wake(t, d){
-  if(t == null) return {bead:d.sec*6, steps:d.pct, tide:d.tide, count:1, wave:null, fade:1};
+  if(t == null) return {bead:d.sec*6, steps:d.pct, tide:d.tide, count:1, reveal:1, wave:null, fade:1};
   const sweep = v => t < 0.45 ? out3(t/0.45) : 1 + (v - 1)*ease3((t - 0.45)/0.5);
   return {
     bead: ease3(t/0.9) * (360 + d.sec*6),
     steps: sweep(d.pct), tide: sweep(d.tide),
     count: out3((t - 0.1)/0.7),
-    wave: (t > 0.02 && t < 0.78) ? {x: -40 + 480*out3((t - 0.02)/0.62), o: t < 0.5 ? 1 : 1 - (t - 0.5)/0.28} : null,
+    reveal: ease3((t - 0.08)/0.62),
+    wave: (t > 0.08 && t < 1.0) ? {o: t < 0.7 ? 1 : 1 - (t - 0.7)/0.3} : null,
     fade: out3((t - 0.35)/0.4)
   };
 }
@@ -220,13 +221,23 @@ function sideways(parts, gap){
   return {svg:`<g transform="translate(${STRIP.x} ${STRIP.y}) rotate(-90)">${r.svg}</g>`, w:r.w};
 }
 
-/* the wake sequence's wave: a curl that runs along under the surf row */
-function waveSVG(wave, yb){
-  const X = wave.x;
-  return `<defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="${X - 190}" x2="${X}" y1="0" y2="0"><stop offset="0" stop-color="${ACC}" stop-opacity="0"/><stop offset="1" stop-color="${ACC}"/></linearGradient></defs>`
-    + `<g opacity="${wave.o.toFixed(2)}" fill="none" stroke-linecap="round">`
-    + `<path d="M${X - 190} ${yb} C${X - 120} ${yb} ${X - 66} ${yb - 2} ${X - 34} ${yb - 15} C${X - 16} ${yb - 25} ${X + 6} ${yb - 24} ${X + 5} ${yb - 11} C${X + 4} ${yb - 4} ${X - 7} ${yb - 4} ${X - 9} ${yb - 10}" stroke="url(#wg)" stroke-width="3.6"/>`
-    + `<path d="M${X - 120} ${yb + 7} C${X - 80} ${yb + 7} ${X - 50} ${yb + 6} ${X - 26} ${yb + 2}" stroke="${W}" stroke-opacity="0.55" stroke-width="1.6"/></g>`;
+/* the wake sequence's swell: one hairline under the surf row; a low crest travels along it and the
+   surf values appear behind the crest (a plain clip, as the watch's setClip would do), then the line fades */
+function surfReveal(sr, y, w){
+  if(w.reveal >= 1 && !w.wave) return sr.svg;
+  const x0 = TX - sr.w/2 - 6, x1 = TX + sr.w/2 + 6;
+  const X = x0 + (x1 - x0)*clamp01(w.reveal);
+  let out = `<clipPath id="srv"><rect x="0" y="${y - 40}" width="${X.toFixed(1)}" height="60"/></clipPath><g clip-path="url(#srv)">${sr.svg}</g>`;
+  if(w.wave){
+    const yb = y + 7, A = 4, sg = 16, end = Math.min(X + 2*sg, x1);
+    let path = '';
+    for(let x = x0; x <= end + 0.01; x += 3){
+      const yy = yb - A*Math.exp(-Math.pow((x - X)/sg, 2));
+      path += (path ? ' L' : 'M') + x.toFixed(1) + ' ' + yy.toFixed(1);
+    }
+    out += `<path d="${path}" fill="none" stroke="${ACC}" stroke-opacity="${(0.8*w.wave.o).toFixed(2)}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return out;
 }
 /* surf height at the spot, then the swell's period and direction */
 function surfRow(d, y){
@@ -312,8 +323,7 @@ function face(state, layout, an){
     s += txt(TX, LC.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
     A.time = [TX - tw(d.time,146,700)/2 + 8, LC.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
     const sr = surfRow(d, LC.surf);
-    if(w.wave) s += waveSVG(w.wave, LC.surf + 7);
-    s += `<g opacity="${w.fade.toFixed(2)}">` + sr.svg + '</g>';
+    s += surfReveal(sr, LC.surf, w);
     A.swell = [TX + sr.w/2 + 4, LC.surf - 11, 'R', 'Surf height', surfNote(d)];
     /* spot name as a quiet caption; source and age only when they matter */
     const cap = [d.spot, 21, 600, G, 'letter-spacing="2"'];
@@ -355,8 +365,7 @@ function face(state, layout, an){
   A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
   /* surf height at the spot, then the swell's period and direction */
   const sr = surfRow(d, L.swell);
-  if(w.wave) s += waveSVG(w.wave, L.swell + 7);
-  s += `<g opacity="${w.fade.toFixed(2)}">` + sr.svg + '</g>';
+  s += surfReveal(sr, L.swell, w);
   A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', surfNote(d)];
   /* forecast source and age */
   let st;
