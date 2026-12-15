@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surf and fitness watch face mock-up</title>
-<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and Dawn Patrol states, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
+<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and Dawn Patrol states, compare a plain and a luxury finish with a minute track, seconds bead, tide gauge, moon phase and a one-second wake animation, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,6 +23,7 @@ h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Barlow Condensed",Barlow,sans-serif;mar
 .grp>span{font-size:13px;color:var(--bmut)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #3d7c84;background:transparent;color:var(--bink);cursor:pointer}
+.seg button:disabled{opacity:.45;cursor:default}
 .seg button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#062a2f}
 .seg button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
 details.cal{margin-top:6px}
@@ -68,6 +69,8 @@ body.render #solo{display:block}
 <div class="grp"><span id="l-layout">Layout</span><div class="seg" role="group" aria-labelledby="l-layout" id="g-layout"></div></div>
 <div class="grp"><span id="l-size">Case</span><div class="seg" role="group" aria-labelledby="l-size" id="g-size"></div></div>
 <div class="grp"><span id="l-zoom">Scale</span><div class="seg" role="group" aria-labelledby="l-zoom" id="g-zoom"></div></div>
+<div class="grp"><span id="l-lux">Finish</span><div class="seg" role="group" aria-labelledby="l-lux" id="g-lux"></div></div>
+<div class="grp"><span>Wake sequence</span><div class="seg"><button type="button" id="play">▶ Raise wrist</button></div></div>
 </div>
 <details class="cal" id="cal">
 <summary>Calibrate actual size</summary>
@@ -105,6 +108,7 @@ body.render #solo{display:block}
 <li><b>Sunrise and sunset</b> read left to right along the bottom in layout B ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
 <li><b>Steps sideways (layout B)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
 <li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
+<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round a fine minute track, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a wave rolls through the surf row as it fades in. The time never moves, so it can always be read at a glance.</li>
 <li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
 <li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
 </ul>
@@ -129,7 +133,40 @@ const NOTES = {
   surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
 };
 const LIT = {45:'6%', 50:'6%'};
-const S = {state:'normal', layout:'B', size:50, zoom:1, pxmm:5.0};
+const S = {state:'normal', layout:'B', size:50, zoom:1, pxmm:5.0, lux:true, sec:24};
+/* luxury finish */
+const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538'};
+const SAMPLE_UTC = Date.UTC(2026, 11, 15, 1, 24);   /* 09:24 WITA on 15 Dec 2026 */
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const ease3 = x => { x = clamp01(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; };
+const out3 = x => 1 - Math.pow(1 - clamp01(x), 3);
+const polar = (r, deg) => { const a = deg*Math.PI/180; return [195 + r*Math.cos(a), 195 - r*Math.sin(a)]; };
+const grp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/* wake sequence values at t seconds after waking; null = settled */
+function wake(t, d){
+  if(t == null) return {bead:d.sec*6, steps:d.pct, tide:d.tide, count:1, wave:null, fade:1};
+  const sweep = v => t < 0.45 ? out3(t/0.45) : 1 + (v - 1)*ease3((t - 0.45)/0.5);
+  return {
+    bead: ease3(t/0.9) * (360 + d.sec*6),
+    steps: sweep(d.pct), tide: sweep(d.tide),
+    count: out3((t - 0.1)/0.7),
+    wave: (t > 0.02 && t < 0.78) ? {x: -40 + 480*out3((t - 0.02)/0.62), o: t < 0.5 ? 1 : 1 - (t - 0.5)/0.28} : null,
+    fade: out3((t - 0.35)/0.4)
+  };
+}
+/* moon age in days (0 = new) and the lit shape, as seen from the southern hemisphere */
+function moonSVG(cx, cy, R, when){
+  const age = (((when - Date.UTC(2000, 0, 6, 18, 14))/86400000) % 29.530588 + 29.530588) % 29.530588;
+  const f = age/29.530588, k = Math.cos(2*Math.PI*f);
+  const waxing = f < 0.5;
+  const litRight = !waxing;                         /* southern hemisphere: waxing moon is lit on the left */
+  const rx = Math.abs(k)*R;
+  const top = `${cx} ${cy - R}`, bot = `${cx} ${cy + R}`;
+  const outer = `M${top} A${R} ${R} 0 0 ${litRight ? 1 : 0} ${bot}`;
+  const bulgeOut = k > 0;                           /* crescent: terminator bows towards the lit edge */
+  const term = `A${rx.toFixed(2)} ${R} 0 0 ${(litRight ? bulgeOut : !bulgeOut) ? 0 : 1} ${top} Z`;
+  return {svg:`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#1a2224" stroke="#3a4448" stroke-width="1"/><path d="${outer} ${term}" fill="#e6ecee"/>`, age};
+}
 try{const v=parseFloat(localStorage.getItem('sfwf-pxmm'));if(v>2&&v<10)S.pxmm=v;}catch(e){}
 
 const cx2d = document.createElement('canvas').getContext('2d');
@@ -170,19 +207,23 @@ const TX = 205;          /* time, swell and status sit a little right of centre,
 const STRIP = {x:45, y:200};
 const COLX = [118,195,272];
 
-function arcPath(r, a0, a1){
+function arcPath(r, a0, a1, sweep = 1){
   const p = a => [195 + r*Math.cos(a*Math.PI/180), 195 - r*Math.sin(a*Math.PI/180)];
   const [x0,y0] = p(a0), [x1,y1] = p(a1);
-  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 ${sweep} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
 }
 function sideways(parts, gap){
   const r = row(0, 0, parts, gap);
   return {svg:`<g transform="translate(${STRIP.x} ${STRIP.y}) rotate(-90)">${r.svg}</g>`, w:r.w};
 }
 
-function face(state, layout){
+function face(state, layout, an){
   const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
-    sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false};
+    sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false,
+    stepsN:8412, kcalN:1486, tide:0.62, sec:S.sec};
+  const lux = S.lux;
+  const w = wake(lux && an ? an.t : null, d);
+  if(lux){ d.steps = grp(d.stepsN*w.count); d.kcal = grp(d.kcalN*w.count); }
   d.surf = '4–5'; d.est = true;          /* 3.2 ft at 14 s, Komar–Gaughan x spot factor 0.8 = 4.6 ft */
   if(state==='surf'){d.est=false; d.src='DP';}
   if(state==='offline'){d.off=true; d.age='3h';}
@@ -192,13 +233,40 @@ function face(state, layout){
   if(state==='aod'){
     const dx = 5, dy = -4;
     s += `<g transform="translate(${dx} ${dy})">`;
-    s += txt(195, 222, d.time, 124, 300, AOD, 'middle', 'letter-spacing="1"');
+    s += txt(195, 222, d.time, 124, 300, lux ? LUX.lume : AOD, 'middle', 'letter-spacing="1"');
     const r = row(195, 274, [{icon:'up',w:26,h:24,c:G},[d.next,30,500,G],[d.at,30,500,G]], 8);
     s += r.svg + '</g>';
-    A.time = [80+dx,160+dy,'L','Time','thin type, about 7 mm digits'];
+    A.time = [80+dx,160+dy,'L','Time', lux ? 'thin type in a soft lume tint, about 7 mm digits' : 'thin type, about 7 mm digits'];
     A.tide = [195+r.w/2+dx,262+dy,'R','Tide','next turn only'];
     A.shift = [300,330,'R','Burn-in shift','the whole layout moves a few pixels every minute'];
     return {svg:s, A};
+  }
+  if(lux){
+    /* minute track: 60 fine ticks round the edge, longer every 5 minutes */
+    for(let i = 0; i < 60; i++){
+      const maj = i % 5 === 0, a = 90 - i*6;
+      const [x0,y0] = polar(maj ? 188 : 190.5, a), [x1,y1] = polar(194, a);
+      s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${maj ? LUX.tickMaj : LUX.tick}" stroke-width="${maj ? 2.4 : 1.4}"/>`;
+    }
+    /* moon phase at 12 o'clock */
+    s += moonSVG(195, 27, 9, SAMPLE_UTC).svg;
+    A.moon = [205, 27, 'R', 'Moon phase', 'worked out on the watch · tides run bigger near full and new moon'];
+    /* tide gauge on the right edge: L at the bottom, H at the top */
+    s += `<path d="${arcPath(184, -34, 34, 0)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
+    if(d.next){
+      const lv = -34 + 68*clamp01(w.tide);
+      if(w.tide > 0.01) s += `<path d="${arcPath(184, -34, lv, 0)}" fill="none" stroke="${LUX.fill}" stroke-width="6" stroke-linecap="round"/>`;
+      const [nx0,ny0] = polar(176, lv), [nx1,ny1] = polar(191, lv);
+      s += `<line x1="${nx0.toFixed(1)}" y1="${ny0.toFixed(1)}" x2="${nx1.toFixed(1)}" y2="${ny1.toFixed(1)}" stroke="${W}" stroke-width="3.4" stroke-linecap="round"/>`;
+    }
+    const [hx,hy] = polar(167, 29), [lx,ly] = polar(167, -29);
+    s += txt(hx, hy + 5, 'H', 15, 600, G) + txt(lx, ly + 5, 'L', 15, 600, G);
+    A.gauge = [379, 195, 'R', 'Tide gauge', d.next ? 'how far the tide is between low (L) and high (H) · the white mark moves as the tide does' : 'empty until there is tide data'];
+    /* seconds bead */
+    const [bx,by] = polar(191, 90 - w.bead);
+    s += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="3.3" fill="${ACC}"/>`;
+    const [tx0,ty0] = polar(191, -63);
+    A.bead = [tx0, ty0, 'R', 'Seconds', 'awake only: a bead steps round the minute track · on waking it flies a full lap first'];
   }
   /* spot */
   s += txt(195, L.spot, d.spot, 24, 600, ACC, 'middle', 'letter-spacing="1.5"');
@@ -210,6 +278,7 @@ function face(state, layout){
   s += tr.svg;
   A.tide = [195 + tr.w/2 + 4, L.tide - 13, 'R', 'Tide', d.next ? 'rising ▲ · next high at 10:42, spot time (WITA)' : 'no tide data: dash'];
   /* time */
+  if(lux) s += txt(TX, L.time + 3, d.time, 146, 700, LUX.shadow, 'middle', 'letter-spacing="-1"');
   s += txt(TX, L.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
   A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
   /* surf height at the spot, then the swell's period and direction */
@@ -217,14 +286,21 @@ function face(state, layout){
   const sr = d.sw
     ? row(TX, L.swell, [['SURF',23,600,ACC]].concat(d.est ? [['≈',30,700,G]] : []).concat([[d.surf,34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]]), 5)
     : row(TX, L.swell, [['SURF',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
-  s += sr.svg;
+  if(w.wave){
+    const X = w.wave.x, yb = 262;
+    s += `<defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="${X - 190}" x2="${X}" y1="0" y2="0"><stop offset="0" stop-color="${ACC}" stop-opacity="0"/><stop offset="1" stop-color="${ACC}"/></linearGradient></defs>`;
+    s += `<g opacity="${w.wave.o.toFixed(2)}" fill="none" stroke-linecap="round">`
+      + `<path d="M${X - 190} ${yb} C${X - 120} ${yb} ${X - 66} ${yb - 2} ${X - 34} ${yb - 15} C${X - 16} ${yb - 25} ${X + 6} ${yb - 24} ${X + 5} ${yb - 11} C${X + 4} ${yb - 4} ${X - 7} ${yb - 4} ${X - 9} ${yb - 10}" stroke="url(#wg)" stroke-width="3.6"/>`
+      + `<path d="M${X - 120} ${yb + 7} C${X - 80} ${yb + 7} ${X - 50} ${yb + 6} ${X - 26} ${yb + 2}" stroke="${W}" stroke-opacity="0.55" stroke-width="1.6"/></g>`;
+  }
+  s += `<g opacity="${w.fade.toFixed(2)}">` + sr.svg + '</g>';
   A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', !d.sw ? 'missing values show dashes' : d.est ? 'wave faces at the spot, estimated from 3.2 ft swell · swell period · direction' : 'Surfline forecast for the break · swell period · direction'];
   /* forecast source and age */
   let st;
   if(!d.src) st = row(TX, L.status, [['NO FORECAST YET',21,600,G]]);
   else if(d.off) st = row(TX, L.status, [{icon:'phoneOff',w:18,h:18,c:W},[`${d.src} · ${d.age}`,21,600,W]], 5);
   else st = row(TX, L.status, [[`${d.src} · ${d.age}`,21,600,G]]);
-  s += st.svg;
+  s += `<g opacity="${w.fade.toFixed(2)}">` + st.svg + '</g>';
   A.status = [TX + st.w/2 + 4, L.status - 7, 'R', 'Source · age', !d.src ? 'no forecast cached yet' : d.off ? 'phone off, forecast fetched 3 h ago' : d.src==='DP' ? 'Dawn Patrol, fetched 25 min ago' : 'Stormglass, fetched 25 min ago'];
 
   const sunParts = [[d.rise,24,600,W],{icon:'sun',w:28,h:17,c:ACC},[d.set,24,600,W]];
@@ -233,7 +309,7 @@ function face(state, layout){
     const sw = sideways([{icon:'steps',w:22,h:16,c:ACC},[d.steps,34,700,W]], 7);
     s += sw.svg;
     s += `<path d="${arcPath(184, 214, 146)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
-    s += `<path d="${arcPath(184, 214, 214 - 68*d.pct)}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
+    if(w.steps > 0.005) s += `<path d="${arcPath(184, 214, 214 - 68*clamp01(w.steps))}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
     A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', 'Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
     /* heart rate and total kcal */
     const FX = [132, 266];
@@ -270,8 +346,8 @@ function face(state, layout){
   return {svg:s, A};
 }
 
-function faceSVG(state, px, layout){
-  const f = face(state, layout || 'B');
+function faceSVG(state, px, layout, an){
+  const f = face(state, layout || 'B', an);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 390 390"><defs><clipPath id="cc"><circle cx="195" cy="195" r="195"/></clipPath></defs><g clip-path="url(#cc)">${f.svg}</g></svg>`;
 }
 
@@ -285,11 +361,13 @@ function seg(id, items, key, cast){
   g.innerHTML = items.map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
   g.addEventListener('click', e=>{
     const b = e.target.closest('button'); if(!b) return;
+    const prev = S[key];
     S[key] = cast(b.dataset.v); sync(); draw();
+    if((key === 'state' && prev === 'aod' && S.state !== 'aod') || (key === 'lux' && S.lux && !prev)) play();
   });
 }
 function sync(){
-  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-size','size'],['g-zoom','zoom']])
+  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
     for(const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.v===String(S[key])));
   document.getElementById('pxmm').value = S.pxmm;
   document.getElementById('pxmmv').textContent = S.pxmm.toFixed(2) + ' px per mm';
@@ -299,7 +377,9 @@ function sync(){
   const m = [...pre.options].find(o=>o.value!=='custom' && Math.abs(parseFloat(o.value)-S.pxmm)<0.01);
   pre.value = m ? m.value : 'custom';
   const lit = LIT[S.size];
-  document.getElementById('snote').textContent = NOTES[S.state].replace('LIT', lit || 'under 10%');
+  document.getElementById('snote').textContent = NOTES[S.state].replace('LIT', lit || 'under 10%')
+    + (!S.lux ? '' : S.state === 'aod' ? ' Luxury finish: the always-on time glows in a soft lume tint.' : ' Luxury finish: press Raise wrist to see the one-second wake sequence.');
+  document.getElementById('play').disabled = !S.lux || S.state === 'aod';
 }
 function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm));}catch(e){} }
 
@@ -318,7 +398,7 @@ function draw(){
   const avail = Math.max(320, stage.clientWidth);
   const labW = 230, gap = 30;
   const wide = avail >= 2*(Rc + gap + labW) + 8;
-  const f = face(S.state, S.layout);
+  const f = face(S.state, S.layout, null);
   const ent = Object.entries(f.A);
   const W0 = wide ? 2*(Rc + gap + labW) : Math.max(avail, 2*Rc + 70);
   const cx = W0/2;
@@ -333,7 +413,7 @@ function draw(){
   out += [148,180,212,32,328].map(btn).join('');
   out += `<circle cx="${cx}" cy="${cy}" r="${Rc}" fill="#1c2123" stroke="#3b4549" stroke-width="${Math.max(1,0.35*k)}"/>`;
   out += `<circle cx="${cx}" cy="${cy}" r="${(r + 2.6*k)}" fill="#0d1011" stroke="#2c3438" stroke-width="${Math.max(1,0.25*k)}"/>`;
-  out += `<g transform="translate(${cx - r} ${cy - r}) scale(${sc})"><clipPath id="wc"><circle cx="195" cy="195" r="195"/></clipPath><g clip-path="url(#wc)">${f.svg}</g></g>`;
+  out += `<g transform="translate(${cx - r} ${cy - r}) scale(${sc})"><clipPath id="wc"><circle cx="195" cy="195" r="195"/></clipPath><g clip-path="url(#wc)" id="fg">${f.svg}</g></g>`;
 
   /* labels */
   let leg = '';
@@ -376,6 +456,22 @@ function draw(){
   svg.innerHTML = out;
 }
 
+/* wake sequence: redraw only the face, about one second */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let anim = 0;
+function frame(an){ const g = document.getElementById('fg'); if(g) g.innerHTML = face(S.state, S.layout, an).svg; }
+function play(){
+  if(!S.lux || S.state === 'aod') return;
+  cancelAnimationFrame(anim);
+  const t0 = performance.now();
+  const step = now => {
+    const t = (now - t0)/1000;
+    if(t >= 1.1){ anim = 0; frame(null); return; }
+    frame({t}); anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+
 /* tables */
 const FIELDS = [
   ['Time','System clock','None','ok','Confirmed'],
@@ -390,6 +486,10 @@ const FIELDS = [
   ['Sunrise and sunset','Worked out on the watch from the spot coordinates (standard solar formula), so no phone or GPS is needed. Garmin\'s Weather.getSunrise / getSunset can return nothing without a phone location','None','test','Formula is ours. Check once against a published sunrise table'],
   ['Source and last update','Stored by the face with each fetch','None','ok','Our own data'],
   ['Phone connected','Device settings: phoneConnected','None','ok','Confirmed'],
+  ['Wake sequence (luxury finish)','A timer started in onExitSleep redraws about 20 frames over one second. Watch faces only get timers and animations in high-power mode, for about 10 seconds after a wrist raise or button press','None','test','Documented. Test the frame rate on the watch'],
+  ['Seconds bead','The face redraws every second while the watch is awake. Always-on mode stays still','None','ok','Documented'],
+  ['Tide gauge','Tide height between the last and next turn, from the same tide extremes as the tide row','As the tide row','test','Needs tide data, like the tide row'],
+  ['Moon phase','Worked out on the watch from the date (synodic month), no data needed','None','ok','Our formula'],
   ['Last session waves and top speed','The watch records them, but Connect IQ activity history only gives type, start, duration and distance','Soul Surfer if Dawn Patrol publishes them','no','Not available unless the probe finds them']
 ];
 document.querySelector('#fields tbody').innerHTML = FIELDS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]}">${r[4]}</span></td></tr>`).join('');
@@ -410,7 +510,9 @@ if(q.get('render')){
   document.body.classList.add('render');
   fontsIn.then(()=>{
     const px = parseInt(q.get('px')||'390',10);
-    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'B');
+    S.lux = q.get('lux') !== '0';
+    const t = q.get('t');
+    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'B', t == null ? null : {t: parseFloat(t)});
     document.body.dataset.ready = '1';
   });
 } else {
@@ -418,11 +520,14 @@ if(q.get('render')){
   seg('g-layout', [['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
   seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
   seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);
+  seg('g-lux', [['true','Luxury'],['false','Plain']], 'lux', v => v === 'true');
+  document.getElementById('play').addEventListener('click', play);
+  if(!reduce) setInterval(() => { S.sec = new Date().getSeconds(); if(!anim && S.lux && S.state !== 'aod') frame(null); }, 1000);
   document.getElementById('preset').addEventListener('change', e=>{ if(e.target.value!=='custom'){ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); } });
   document.getElementById('pxmm').addEventListener('input', e=>{ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); });
   const ro = new ResizeObserver(()=>draw()); ro.observe(stage);
   sync(); draw(); sizes();
-  fontsIn.then(()=>{ draw(); sizes(); });
+  fontsIn.then(()=>{ draw(); sizes(); if(!reduce) setTimeout(play, 400); });
 }
 }
 </script>

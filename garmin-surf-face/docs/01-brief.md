@@ -90,6 +90,39 @@ The probe build checks which of these your watch supports.
 - **Forecast age.** The status row shows the source and the time since the last fetch, e.g. `SG · 25m` means Stormglass, fetched 25 minutes ago. It turns white once the forecast is more than 6 h old, and when the phone is disconnected it also shows a phone-off icon. The full source name, last update time (spot time) and tide station are listed under "About forecast" in settings.
 - **Calories.** The default is `TOTAL KCAL`, Garmin's daily total of resting plus active. The `Active kcal` option is shown disabled with this text: *"Not available: Garmin only shares the day's total calories with watch faces on Instinct 3 AMOLED."*
 
+## Luxury finish and wake sequence (proposed)
+
+These add character without costing readability. The time never moves or hides, and always-on mode stays still. See it in the mock-up (Finish: Luxury, then *Raise wrist*) or in `wake-sequence.gif`.
+
+**Static details, while awake:**
+
+| Element | Spec (390 grid) |
+|---|---|
+| Minute track | 60 ticks from r 190.5 to 194 (1.4 px, `#353f43`). Every fifth tick runs from r 188 (2.4 px, `#6b787e`). They double as the scale for both edge gauges |
+| Seconds bead | 3.3 px accent dot on r 191, stepping each second (the face redraws every second while awake) |
+| Tide gauge | Right-edge arc, -34° to 34°, r 184, 6 px, mirroring the steps arc. `L` at the bottom, `H` at the top. Filled in deep accent `#1b8792` up to the current level, with a white needle (r 176–191). Level = cosine interpolation between the last and next tide turn |
+| Moon phase | 9 px disc at 12 o'clock (195, 27), drawn as seen from the southern hemisphere. Worked out from the date. Tides run bigger near full and new moon |
+| Time | Dark relief shadow (`#2c3538`, 3 px down) under the white digits, for an applied-numeral look |
+| Always-on | Same thin time, in a soft lume tint (`#c4eef2`) instead of grey |
+
+**Wake sequence:** plays on each wrist raise (`onExitSleep`) and lasts about 1.1 s.
+
+| Time | What moves |
+|---|---|
+| 0–0.9 s | Seconds bead flies a full lap from 12 o'clock and lands on the current second (ease in-out) |
+| 0–0.45 s | Steps arc and tide gauge sweep to full (ease out), like a car's instrument needles on start-up |
+| 0.45–0.95 s | Both gauges settle back to their real values |
+| 0.1–0.8 s | Steps and kcal count up from 0 |
+| 0.02–0.78 s | A curling wave line rolls left to right through the surf row, then fades |
+| 0.35–0.75 s | Surf row and source/age fade in behind the wave |
+
+**On the watch:**
+- **Animation window:** watch faces may use timers and animations only in high-power mode, about 10 s after a wrist raise or button press.
+- **How it runs:** start a timer in `onExitSleep`, redraw about every 50 ms for 1.1 s, then stop.
+- **Speed:** to keep frames fast, draw the parts that don't move once into a buffered bitmap, then each frame draw that plus the moving parts.
+- **When it skips:** if you wake the watch again within 30 s, the sequence doesn't repeat. A setting turns it off.
+- **Still to test:** the frame rate on the watch.
+
 ## Always-on mode
 
 - Shows the time in thin type at about 124 px, and the tide line in light grey. Nothing else is shown.
