@@ -2,6 +2,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { saleAccessFor, saleOffPerSpot } from "../_shared/black-friday.ts";
+import { discountCodeProblem } from "../_shared/creator-codes.ts";
 
 const SLUG_TO_LABEL: Record<string, string> = {
   indonesia: "Indonesia",
@@ -12,8 +13,6 @@ const SLUG_TO_LABEL: Record<string, string> = {
   thailand: "Thailand",
   laos: "Laos",
 };
-
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -31,26 +30,13 @@ Deno.serve(async (req) => {
     if (!url || !key) return jr({ valid: false, reason: "Supabase not configured" }, 503);
     const sb = createClient(url, key);
 
-    // Shared validity check — returns a reason string, or null if the code is usable.
+    // Shared validity check (also used by create-checkout-session) — returns a
+    // reason string, or null if the code is usable. The trip's length decides
+    // whether creator and partner codes work on it.
     const label = SLUG_TO_LABEL[tripSlug];
-    const checkCode = (d: Record<string, unknown>, name: string): string | null => {
-      if (!d.active) return `${name} is inactive`;
-      if (d.expiry_date && new Date(String(d.expiry_date)) < new Date()) return `${name} has expired`;
-      if (typeof d.usage_limit === "number" && (Number(d.used_count) || 0) >= d.usage_limit) {
-        return `${name} has reached its usage limit`;
-      }
-      const appliesTo = (d.applicable_to as string[] | null) ?? [];
-      if (!appliesTo.includes("All") && !appliesTo.includes(label)) return `${name} is not valid for this trip`;
-      const months = (d.applicable_months as number[] | null) ?? [];
-      if (months.length > 0) {
-        const depMonth = departureDate ? new Date(String(departureDate) + "T00:00:00Z").getUTCMonth() + 1 : null;
-        if (!depMonth || !months.includes(depMonth)) {
-          const names = months.map((m) => MONTH_NAMES[m - 1] ?? m).join("/");
-          return `${name} is only valid for ${names} departures`;
-        }
-      }
-      return null;
-    };
+    const { data: tripRow } = await sb.from("trips").select("days").eq("slug", tripSlug).maybeSingle();
+    const checkCode = (d: Record<string, unknown>, name: string): string | null =>
+      discountCodeProblem(d, name, { label, departureDate, tripDays: tripRow?.days });
 
     const { data: d } = await sb
       .from("discount_codes")

@@ -20,6 +20,7 @@ import {
   saleCapFor,
   saleOffPerSpot,
 } from "../_shared/black-friday.ts";
+import { CREATOR_CODE_TRIP_MESSAGE, discountCodeProblem } from "../_shared/creator-codes.ts";
 
 const DEPOSIT_PER_SPOT = 99;
 const DEPOSIT_THRESHOLD_DAYS = 7;
@@ -270,15 +271,14 @@ Deno.serve(async (req) => {
         .eq("code", safe)
         .maybeSingle();
       if (d) {
-        const expired = d.expiry_date && new Date(d.expiry_date) < new Date();
-        const exhausted = typeof d.usage_limit === "number" && (d.used_count ?? 0) >= d.usage_limit;
-        const appliesTo: string[] = d.applicable_to ?? [];
-        const applies = appliesTo.includes("All") || appliesTo.includes(SLUG_TO_LABEL[tripSlug]);
-        // Month restriction: departure month must be in applicable_months (null/empty = any).
-        const months: number[] = d.applicable_months ?? [];
-        const depMonthOk = months.length === 0 ||
-          months.includes(new Date(depDate + "T00:00:00Z").getUTCMonth() + 1);
-        if (d.active && !expired && !exhausted && applies && depMonthOk && (!onSale || d.is_creator === true)) {
+        // Same rules as validate-discount. Creator and partner codes only work on
+        // the 14-day trips: say so rather than quietly dropping the code,
+        // so a checkout that skipped the on-screen checker can't book with one.
+        const problem = discountCodeProblem(d, "Code", {
+          label: SLUG_TO_LABEL[tripSlug], departureDate: depDate, tripDays: trip.days,
+        });
+        if (problem === CREATOR_CODE_TRIP_MESSAGE) return err(CREATOR_CODE_TRIP_MESSAGE);
+        if (!problem && (!onSale || d.is_creator === true)) {
           // Percent codes: discount_amount holds the percentage of the subtotal.
           // Stacked codes: fixed off first, then stack_percent of the remainder
           // (Michele 27 Jul). app_config max_discount_usd caps the total.
