@@ -1,7 +1,9 @@
 // Property-team reminders, 7 days and 1 day before every ALL IN departure
-// that has confirmed bookings. Charlie, 10 Sep 2026: to the GMs (the
-// per-country list in TRIP_OPS_CC, his own definition from July), to
-// reception@, and for Vietnam also the Hanoi and Hoi An travel desks.
+// that has confirmed bookings. To reception@, the GMs and inboxes of the
+// hostels the trip stays at (the Creator Hub's GM list, Kyle, 16 Dec 2026:
+// see _shared/team-recipients.ts), and for Vietnam also the Hanoi and Hoi An
+// travel desks. If that list can't be read or names no hostel for the trip,
+// the older per-country list in TRIP_OPS_CC is used instead.
 //
 // Runs daily from pg_cron at 01:00 UTC, which is 08:00 in Indochina and 09:00
 // in Bali, so "today" is worked out at UTC+7. Each departure gets each
@@ -14,8 +16,9 @@
 // POST {"dry_run": true} lists what would go out without sending or stamping.
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { departureTeamReminderEmail, opsCcForTrip, sendEmail, type TeamReminderBooking } from "../_shared/email.ts";
+import { countryForSlug, departureTeamReminderEmail, opsCcForTrip, sendEmail, type TeamReminderBooking } from "../_shared/email.ts";
 import { loadTeamItineraryBlocks, type TeamItineraryBooking } from "../_shared/itinerary.ts";
+import { loadHubProperties, teamRecipientsForStops, type HubProperty } from "../_shared/team-recipients.ts";
 
 const RECEPTION = "reception@madmonkeyhostels.com";
 const VIETNAM_TRAVEL_DESKS = ["travel.hanoi@madmonkeyhostels.com", "travel.hoian@madmonkeyhostels.com"];
@@ -108,9 +111,11 @@ Deno.serve(async (req) => {
 
   const tripIds = [...new Set((deps ?? []).map((d) => d.trip_id as string))];
   const { data: trips } = tripIds.length
-    ? await sb.from("trips").select("id,name,slug,days").in("id", tripIds)
-    : { data: [] as { id: string; name: string; slug: string; days: number | null }[] };
+    ? await sb.from("trips").select("id,name,slug,days,stops").in("id", tripIds)
+    : { data: [] as { id: string; name: string; slug: string; days: number | null; stops: unknown }[] };
   const tripById = new Map((trips ?? []).map((t) => [t.id, t]));
+  // Read once per run, and only when something is due.
+  let hubProperties: HubProperty[] | null | undefined;
 
   const results: Array<Record<string, unknown>> = [];
   for (const dep of deps ?? []) {
@@ -165,7 +170,13 @@ Deno.serve(async (req) => {
     const travellers = bookings.reduce((n, b) => n + b.spots, 0);
 
     const isVietnam = /vietnam/i.test(`${trip.name} ${trip.slug}`);
-    const to = [...new Set([RECEPTION, ...opsCcForTrip(trip.name, trip.slug), ...(isVietnam ? VIETNAM_TRAVEL_DESKS : [])])];
+    if (hubProperties === undefined) hubProperties = await loadHubProperties();
+    const stopNames = (Array.isArray(trip.stops) ? trip.stops : [])
+      .map((s) => String((s as { name?: unknown })?.name ?? "").trim())
+      .filter(Boolean);
+    const hubTeam = hubProperties ? teamRecipientsForStops(stopNames, countryForSlug(trip.slug), hubProperties) : [];
+    const team = hubTeam.length ? hubTeam : opsCcForTrip(trip.name, trip.slug);
+    const to = [...new Set([RECEPTION, ...team, ...(isVietnam ? VIETNAM_TRAVEL_DESKS : [])].map((e) => e.toLowerCase()))];
 
     const { subject, html } = departureTeamReminderEmail({
       daysOut,
@@ -180,7 +191,7 @@ Deno.serve(async (req) => {
       itineraryHtml,
     });
 
-    const summary = { departure: dep.id, date: dep.departure_date, trip: trip.slug, kind: window.kind, daysOut, travellers, bookings: bookings.length, itinerary: itineraryHtml.length > 0, to, subject };
+    const summary = { departure: dep.id, date: dep.departure_date, trip: trip.slug, kind: window.kind, daysOut, travellers, bookings: bookings.length, itinerary: itineraryHtml.length > 0, gmList: hubTeam.length ? "creator_hub" : "fallback", to, subject };
     if (dryRun) {
       results.push(summary);
       continue;

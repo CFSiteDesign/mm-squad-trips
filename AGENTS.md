@@ -6,3 +6,4 @@
 
 ## Team emails
 - The day-by-day itinerary HTML in team emails is built only in `supabase/functions/_shared/itinerary.ts` from `trip_itineraries`; emails take it as an optional `itineraryHtml` and must still send when it is empty. Why: a slow or failed itinerary read must never stop a booking or reminder email.
+- Who gets the departure team reminder is decided only by `supabase/functions/_shared/team-recipients.ts`, which reads the Creator Hub's public `properties` table at send time and matches hostels to `trips.stops`; `TRIP_OPS_CC` is only the fallback. Why: the hub's GM list is synced from the master sheet, a copy here goes stale.
