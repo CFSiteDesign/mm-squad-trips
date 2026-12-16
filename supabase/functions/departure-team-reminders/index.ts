@@ -8,11 +8,14 @@
 // reminder once (team_reminder_7d_sent_at / team_reminder_1d_sent_at). The
 // windows are wider than one day (5-7 days out, 0-1 day out) so a missed run
 // sends late rather than never; the email always says the real days-out.
+// Each reminder carries the dated day-by-day under the manifest (Adel, 16 Dec
+// 2026), so nobody has to forward the new-booking email to the properties.
 //
 // POST {"dry_run": true} lists what would go out without sending or stamping.
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { departureTeamReminderEmail, opsCcForTrip, sendEmail, type TeamReminderBooking } from "../_shared/email.ts";
+import { loadTeamItineraryBlocks, type TeamItineraryBooking } from "../_shared/itinerary.ts";
 
 const RECEPTION = "reception@madmonkeyhostels.com";
 const VIETNAM_TRAVEL_DESKS = ["travel.hanoi@madmonkeyhostels.com", "travel.hoian@madmonkeyhostels.com"];
@@ -56,6 +59,7 @@ type BookingRow = {
   balance_due_date: string | null;
   traveller_mode: string | null;
   lead_solo: boolean | null;
+  created_at: string | null;
 };
 
 function paymentLabel(lead: BookingRow, spots: number): string {
@@ -118,7 +122,7 @@ Deno.serve(async (req) => {
 
     const { data: rows, error: bErr } = await sb
       .from("bookings")
-      .select("stripe_session_id,booking_ref,lead_name,lead_email,lead_phone,spot_number,group_size,group_members,balance_amount,balance_status,balance_due_date,traveller_mode,lead_solo")
+      .select("stripe_session_id,booking_ref,lead_name,lead_email,lead_phone,spot_number,group_size,group_members,balance_amount,balance_status,balance_due_date,traveller_mode,lead_solo,created_at")
       .eq("departure_id", dep.id)
       .eq("status", "Confirmed");
     if (bErr) {
@@ -134,10 +138,13 @@ Deno.serve(async (req) => {
     if (bySession.size === 0) continue; // nobody on it, nothing to remind
 
     const bookings: TeamReminderBooking[] = [];
+    const bookedAt: TeamItineraryBooking[] = [];
     for (const group of bySession.values()) {
       group.sort((a, b) => Number(a.spot_number ?? 0) - Number(b.spot_number ?? 0));
       const lead = group[0];
       const spots = group.length;
+      const made = new Date(lead.created_at ?? "");
+      bookedAt.push({ ref: lead.booking_ref || lead.stripe_session_id.slice(-8), bookedAt: isNaN(made.getTime()) ? new Date() : made });
       bookings.push({
         ref: lead.booking_ref || lead.stripe_session_id.slice(-8),
         leadName: lead.lead_name || "Unknown",
@@ -153,6 +160,8 @@ Deno.serve(async (req) => {
       });
     }
     bookings.sort((a, b) => a.ref.localeCompare(b.ref));
+    bookedAt.sort((a, b) => a.ref.localeCompare(b.ref));
+    const itineraryHtml = await loadTeamItineraryBlocks(sb, trip.slug, dep.departure_date as string, bookedAt);
     const travellers = bookings.reduce((n, b) => n + b.spots, 0);
 
     const isVietnam = /vietnam/i.test(`${trip.name} ${trip.slug}`);
@@ -168,9 +177,10 @@ Deno.serve(async (req) => {
       departureCode: dep.departure_code as string | null,
       travellers,
       bookings,
+      itineraryHtml,
     });
 
-    const summary = { departure: dep.id, date: dep.departure_date, trip: trip.slug, kind: window.kind, daysOut, travellers, bookings: bookings.length, to, subject };
+    const summary = { departure: dep.id, date: dep.departure_date, trip: trip.slug, kind: window.kind, daysOut, travellers, bookings: bookings.length, itinerary: itineraryHtml.length > 0, to, subject };
     if (dryRun) {
       results.push(summary);
       continue;

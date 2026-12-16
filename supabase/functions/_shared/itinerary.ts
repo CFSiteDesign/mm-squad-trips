@@ -1,7 +1,7 @@
 // The guest's day-by-day in the new-booking email to the team (Charlie, 4 Dec 2026): every day of the trip with its real date,
 // so reservations can start booking straight from the email. The days come from the team's itinerary sheets and live in
 // `trip_itineraries`, not here, because this repo is public and a change to a day shouldn't need the webhook redeployed.
-// Only the team email uses this; guests never get it.
+// Only the team emails use this (new booking, and the reminder before departure); guests never get it.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 import { dayDate, kindLabel, offWeekday, pickItinerary, utc, type TripItinerary } from "./itinerary-days.ts";
@@ -15,9 +15,10 @@ const LOAD_MS = 5000;
 const esc = (s: unknown) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** The block for the email, as table rows. Everything is escaped here. */
-export function itineraryBlock(it: TripItinerary | null, departureDate: string): string {
-  const title = `<h2 style="margin:0 0 8px 0;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em">Day-by-day itinerary</h2>`;
+/** The block for the email, as table rows. Everything is escaped here. `forRefs` names the bookings it is for, when a departure has more than one route. */
+export function itineraryBlock(it: TripItinerary | null, departureDate: string, forRefs?: string[]): string {
+  const title = `<h2 style="margin:0 0 8px 0;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em">Day-by-day itinerary</h2>${
+    forRefs?.length ? `<p style="margin:0 0 8px 0"><strong>For bookings:</strong> ${esc(forRefs.join(", "))}</p>` : ""}`;
   const wrap = (inner: string) => `<tr><td style="padding:0 24px 16px 24px;font-size:14px;line-height:1.45">${title}${inner}</td></tr>`;
   if (!it?.days?.length) return wrap(`<p style="margin:0;color:#555">No day-by-day has been added for this trip yet.</p>`);
 
@@ -46,7 +47,33 @@ ${rows}
  * Reads the trip's itinerary and builds the block. Never throws and never holds up a booking: if the read fails or is slow,
  * the team still gets the normal email, just without this part.
  */
-export async function loadItineraryBlock(sb: SupabaseClient, tripSlug: string | null | undefined, departureDate: string, bookedAt: Date): Promise<string> {
+export function loadItineraryBlock(sb: SupabaseClient, tripSlug: string | null | undefined, departureDate: string, bookedAt: Date): Promise<string> {
+  return loadBlock(sb, tripSlug, (all) => itineraryBlock(pickItinerary(all, bookedAt), departureDate));
+}
+
+export type TeamItineraryBooking = { ref: string; bookedAt: Date };
+
+/**
+ * The day-by-day for a whole departure, in the property-team reminder (Adel, 16 Dec 2026). Guests who booked before a route
+ * changed keep the old route, so a departure can have two: then each route gets its own block, naming its bookings.
+ */
+export function teamItineraryBlocks(all: TripItinerary[], departureDate: string, bookings: TeamItineraryBooking[]): string {
+  const byRoute = new Map<TripItinerary | null, string[]>();
+  for (const b of bookings) {
+    const it = pickItinerary(all, b.bookedAt);
+    byRoute.set(it, [...(byRoute.get(it) ?? []), b.ref]);
+  }
+  if (byRoute.size === 0) return itineraryBlock(pickItinerary(all, new Date()), departureDate);
+  if (byRoute.size === 1) return itineraryBlock([...byRoute.keys()][0], departureDate);
+  return [...byRoute].map(([it, refs]) => itineraryBlock(it, departureDate, refs)).join("\n");
+}
+
+/** Same promise as loadItineraryBlock: never throws, never holds up the reminder. */
+export function loadTeamItineraryBlocks(sb: SupabaseClient, tripSlug: string | null | undefined, departureDate: string, bookings: TeamItineraryBooking[]): Promise<string> {
+  return loadBlock(sb, tripSlug, (all) => teamItineraryBlocks(all, departureDate, bookings));
+}
+
+async function loadBlock(sb: SupabaseClient, tripSlug: string | null | undefined, build: (all: TripItinerary[]) => string): Promise<string> {
   if (!tripSlug) return "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -54,7 +81,7 @@ export async function loadItineraryBlock(sb: SupabaseClient, tripSlug: string | 
     const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${LOAD_MS} ms`)), LOAD_MS); });
     const { data, error } = await Promise.race([read, late]);
     if (error) throw new Error(error.message);
-    return itineraryBlock(pickItinerary((data ?? []) as TripItinerary[], bookedAt), departureDate);
+    return build((data ?? []) as TripItinerary[]);
   } catch (e) {
     console.warn(`itinerary for ${tripSlug} left out of the email:`, e instanceof Error ? e.message : e);
     return "";

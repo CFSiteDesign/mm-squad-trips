@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { dayDate, itineraryBlock, loadItineraryBlock, pickItinerary, type TripItinerary } from "./itinerary.ts";
-import { bookingOpsNotificationEmail } from "./email.ts";
+import { dayDate, itineraryBlock, loadItineraryBlock, loadTeamItineraryBlocks, pickItinerary, teamItineraryBlocks, type TripItinerary } from "./itinerary.ts";
+import { bookingOpsNotificationEmail, departureTeamReminderEmail } from "./email.ts";
 
 const now: TripItinerary = {
   edition: "", booked_before: null, source: "NEW SHEET", start_weekday: 4,
@@ -62,4 +62,42 @@ Deno.test("a good read lands in the booking email, and the email without it is u
   assertStringIncludes(withIt.html, "Fri 1 Jan 2027");
   assertEquals(withIt.html.replace(block, ""), without.html);
   assert(!without.html.includes("Day-by-day"));
+});
+
+Deno.test("the team reminder carries the departure's day-by-day once when every guest is on the same route", () => {
+  const html = teamItineraryBlocks([now, old], "2026-12-31", [
+    { ref: "SOL-CAM-001", bookedAt: new Date("2026-12-01T00:00:00Z") },
+    { ref: "GRP-CAM-002", bookedAt: new Date("2026-12-04T00:00:00Z") },
+  ]);
+  assertEquals(html.split("Day-by-day itinerary").length - 1, 1);
+  assertStringIncludes(html, "NEW SHEET");
+  assertStringIncludes(html, "Thu 31 Dec 2026");
+  assert(!html.includes("For bookings") && !html.includes("OLD SHEET"));
+});
+
+Deno.test("guests on the old route and the new one each get their own day-by-day, named by booking", () => {
+  const html = teamItineraryBlocks([now, old], "2026-12-31", [
+    { ref: "SOL-CAM-001", bookedAt: new Date("2026-11-03T00:00:00Z") },
+    { ref: "GRP-CAM-002", bookedAt: new Date("2026-12-04T00:00:00Z") },
+    { ref: "SOL-CAM-003", bookedAt: new Date("2026-11-05T00:00:00Z") },
+  ]);
+  assertEquals(html.split("Day-by-day itinerary").length - 1, 2);
+  const [, first, second] = html.split("Day-by-day itinerary");
+  assertStringIncludes(first, "SOL-CAM-001, SOL-CAM-003");
+  assertStringIncludes(first, "OLD SHEET");
+  assertStringIncludes(second, "GRP-CAM-002");
+  assertStringIncludes(second, "NEW SHEET");
+});
+
+Deno.test("the reminder email shows the day-by-day under the manifest, and still sends when the read fails", async () => {
+  const v = { daysOut: 7, tripName: "Cambodia Ultimate", tripDays: 14, departureDate: "Thu, 31 Dec 2026", travellers: 1,
+    bookings: [{ ref: "SOL-CAM-001", leadName: "Sam", email: "sam@example.com", phone: "", spots: 1, type: "With a crew", payment: "Paid in full", members: "" }] };
+  const guests = [{ ref: "SOL-CAM-001", bookedAt: new Date("2026-12-04T00:00:00Z") }];
+  const block = await loadTeamItineraryBlocks(fake(Promise.resolve({ data: [old, now], error: null })), "cambodia", "2026-12-31", guests);
+  const withIt = departureTeamReminderEmail({ ...v, itineraryHtml: block }).html;
+  assert(withIt.indexOf("SOL-CAM-001") < withIt.indexOf("Day-by-day itinerary"));
+  assertStringIncludes(withIt, "Family dinner");
+  const failed = await loadTeamItineraryBlocks(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", guests);
+  assertEquals(failed, "");
+  assertEquals(departureTeamReminderEmail({ ...v, itineraryHtml: failed }).html, departureTeamReminderEmail(v).html);
 });

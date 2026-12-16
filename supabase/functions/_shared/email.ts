@@ -1360,6 +1360,8 @@ export function departureTeamReminderEmail(v: {
   departureCode?: string | null;
   travellers: number;
   bookings: TeamReminderBooking[];
+  /** The departure's day-by-day, from loadTeamItineraryBlocks (already escaped). */
+  itineraryHtml?: string;
 }): { subject: string; html: string } {
   const when = v.daysOut <= 0 ? "TODAY" : v.daysOut === 1 ? "TOMORROW" : `IN ${v.daysOut} DAYS`;
   const whenLower = v.daysOut <= 0 ? "today" : v.daysOut === 1 ? "tomorrow" : `in ${v.daysOut} days`;
@@ -1395,6 +1397,6 @@ ${rows}
 </td></tr>`;
   return {
     subject: `ALL IN · ${v.tripName} departs ${when} · ${v.departureDate} · ${v.travellers} traveller${v.travellers === 1 ? "" : "s"}`,
-    html: shell(`ALL IN departs ${whenLower}`, inner),
+    html: shell(`ALL IN departs ${whenLower}`, inner + (v.itineraryHtml ?? "")),
   };
 }
