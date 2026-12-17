@@ -3,7 +3,8 @@
 // Charlie, 6 Oct 2026: crew trips run even if they don't fill. The 30-day
 // auto-cancel in cancel-underfilled-departures no longer touches departures
 // with bookings. Instead, 10 days out, every crew lead booker (lead_solo
-// false) on a departure with fewer than min_bookings_to_confirm Confirmed spots
+// false) on a departure with fewer than 5 Confirmed spots (the number the trip
+// pages promise, see _shared/crew-notice.ts; not min_bookings_to_confirm)
 // gets a short heads-up: it's going ahead, you'll meet plenty of people, and
 // cs@ will refund the deposit if you'd rather not go.
 //
@@ -19,9 +20,9 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail, underfilledCrewNoticeEmail } from "../_shared/email.ts";
+import { CREW_NOTICE_MAX_DAYS, crewNoticeDue, getsCrewNotice } from "../_shared/crew-notice.ts";
 
-const NOTICE_MAX_DAYS = 10;
-const NOTICE_MIN_DAYS = 8;
+const NOTICE_MAX_DAYS = CREW_NOTICE_MAX_DAYS;
 const LOCAL_UTC_OFFSET_HOURS = 7;
 const CS_EMAIL = "cs@madmonkeyhostels.com";
 
@@ -89,7 +90,6 @@ Deno.serve(async (req) => {
   for (const dep of departures ?? []) {
     const date = String(dep.departure_date);
     const daysOut = daysBetween(today, date);
-    const min = Number(dep.min_bookings_to_confirm ?? 5) || 5;
     const trip = (dep.trips as { slug?: string; days?: number } | null) ?? {};
     // DB trip names are inconsistent ("Vietnam", "7 Day Gili T + Lombok"), so
     // the guest-facing name is built from the trip: "14-day Vietnam".
@@ -107,11 +107,8 @@ Deno.serve(async (req) => {
 
     const entry: Record<string, unknown> = { departure: date, trip: trip.slug, daysOut, travellers: bookings.length, status: dep.status, notices: [] as unknown[] };
 
-    if (bookings.length < min && daysOut >= NOTICE_MIN_DAYS && daysOut <= NOTICE_MAX_DAYS) {
-      // Crew = flagged crew, or (older and admin rows with no flag) more than one
-      // spot. A blank flag on a one-spot booking is a solo traveller.
-      const isCrew = (b: Booking) => b.lead_solo === false || (b.lead_solo == null && Number(b.group_size ?? 1) > 1);
-      const leads = bookings.filter((b) => Number(b.spot_number ?? 1) === 1 && isCrew(b) && !b.underfill_notice_sent_at && b.lead_email);
+    if (crewNoticeDue(bookings.length, daysOut)) {
+      const leads = bookings.filter(getsCrewNotice);
       for (const lead of leads) {
         const owesBalance = (lead.balance_status === "scheduled" || lead.balance_status === "failed") && lead.balance_due_date;
         const { subject, html } = underfilledCrewNoticeEmail({
