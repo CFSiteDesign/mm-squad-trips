@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { crewNoticeDue, getsCrewNotice } from "./crew-notice.ts";
+import { crewNoticeDue, crewNoticeDueOneOff, getsCrewNotice } from "./crew-notice.ts";
 
 Deno.test("fewer than 5 travellers, 8 to 10 days out, owes the heads-up", () => {
   for (const travellers of [1, 2, 3, 4]) {
@@ -27,4 +27,11 @@ Deno.test("only crew lead bookers with an email, not already told, get it", () =
   assertEquals(getsCrewNotice({ ...lead, spot_number: 2 }), false);
   assertEquals(getsCrewNotice({ ...lead, lead_email: null }), false);
   assertEquals(getsCrewNotice({ ...lead, underfill_notice_sent_at: "2026-12-10T02:00:00Z" }), false);
+});
+
+Deno.test("a one-off send works any day up to departure, but only for a crew under 5", () => {
+  assertEquals(crewNoticeDueOneOff(2, 6), true);
+  assertEquals(crewNoticeDueOneOff(2, 0), true);
+  assertEquals(crewNoticeDueOneOff(2, -1), false);
+  assertEquals(crewNoticeDueOneOff(5, 6), false);
 });

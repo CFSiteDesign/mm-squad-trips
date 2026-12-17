@@ -17,10 +17,14 @@
 //
 // Daily from pg_cron at 02:00 UTC. POST {"dry_run": true} lists what would
 // happen without sending, stamping or flipping.
+//
+// POST {"booking_ref": "GRP-VIE-001"} sends the heads-up to that one booking
+// even if its 8 to 10 day window has passed (a booking the daily run missed).
+// Same rule otherwise: crew lead, under 5 travellers, not told before.
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail, underfilledCrewNoticeEmail } from "../_shared/email.ts";
-import { CREW_NOTICE_MAX_DAYS, crewNoticeDue, getsCrewNotice } from "../_shared/crew-notice.ts";
+import { CREW_NOTICE_MAX_DAYS, crewNoticeDue, crewNoticeDueOneOff, getsCrewNotice } from "../_shared/crew-notice.ts";
 
 const NOTICE_MAX_DAYS = CREW_NOTICE_MAX_DAYS;
 const LOCAL_UTC_OFFSET_HOURS = 7;
@@ -76,14 +80,23 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { /* cron sends {} */ }
   const dry = body.dry_run === true;
 
+  const oneRef = typeof body.booking_ref === "string" ? body.booking_ref.trim() : "";
+
   const today = localToday();
-  const { data: departures, error: depErr } = await sb
+  let depQuery = sb
     .from("departures")
     .select("id,departure_date,status,min_bookings_to_confirm,trips(slug,days)")
     .in("status", ["pending", "confirmed"])
-    .gte("departure_date", today)
-    .lte("departure_date", plusDays(today, NOTICE_MAX_DAYS))
-    .order("departure_date");
+    .gte("departure_date", today);
+  if (oneRef) {
+    const { data: one, error: oneErr } = await sb.from("bookings").select("departure_id").eq("booking_ref", oneRef).eq("status", "Confirmed").limit(1);
+    if (oneErr) return json({ error: oneErr.message }, 500);
+    if (!one?.[0]?.departure_id) return json({ error: "booking not found" }, 404);
+    depQuery = depQuery.eq("id", one[0].departure_id);
+  } else {
+    depQuery = depQuery.lte("departure_date", plusDays(today, NOTICE_MAX_DAYS));
+  }
+  const { data: departures, error: depErr } = await depQuery.order("departure_date");
   if (depErr) return json({ error: depErr.message }, 500);
 
   const out: Record<string, unknown>[] = [];
@@ -107,10 +120,11 @@ Deno.serve(async (req) => {
 
     const entry: Record<string, unknown> = { departure: date, trip: trip.slug, daysOut, travellers: bookings.length, status: dep.status, notices: [] as unknown[] };
 
-    if (crewNoticeDue(bookings.length, daysOut)) {
-      const leads = bookings.filter(getsCrewNotice);
+    if (oneRef ? crewNoticeDueOneOff(bookings.length, daysOut) : crewNoticeDue(bookings.length, daysOut)) {
+      const leads = bookings.filter(getsCrewNotice).filter((b) => !oneRef || b.booking_ref === oneRef);
       for (const lead of leads) {
-        const owesBalance = (lead.balance_status === "scheduled" || lead.balance_status === "failed") && lead.balance_due_date;
+        // A balance date already past (a one-off send) would read wrong, so leave the line out.
+        const owesBalance = (lead.balance_status === "scheduled" || lead.balance_status === "failed") && lead.balance_due_date && String(lead.balance_due_date) > today;
         const { subject, html } = underfilledCrewNoticeEmail({
           firstName: (lead.lead_name ?? "").trim().split(/\s+/)[0] || "there",
           tripName: tripLabel,
@@ -132,7 +146,7 @@ Deno.serve(async (req) => {
     }
 
     // Going ahead regardless, so make sure the 7-day final details email fires.
-    if (dep.status === "pending") {
+    if (dep.status === "pending" && !oneRef) {
       if (dry) entry.flip = "would mark confirmed";
       else {
         const { error: flipErr } = await sb.from("departures").update({ status: "confirmed", confirmed_at: new Date().toISOString() }).eq("id", dep.id).eq("status", "pending");

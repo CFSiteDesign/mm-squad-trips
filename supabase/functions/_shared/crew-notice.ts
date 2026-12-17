@@ -8,9 +8,22 @@ export const CREW_NOTICE_UNDER = 5;
 export const CREW_NOTICE_MAX_DAYS = 10;
 export const CREW_NOTICE_MIN_DAYS = 8;
 
+/** A departure with bookings but fewer than 5 Confirmed travellers. */
+export function crewIsSmall(travellers: number): boolean {
+  return travellers > 0 && travellers < CREW_NOTICE_UNDER;
+}
+
 /** True when a departure with this many Confirmed travellers, this many days out, owes its crew bookers the heads-up. */
 export function crewNoticeDue(travellers: number, daysOut: number): boolean {
-  return travellers > 0 && travellers < CREW_NOTICE_UNDER && daysOut >= CREW_NOTICE_MIN_DAYS && daysOut <= CREW_NOTICE_MAX_DAYS;
+  return crewIsSmall(travellers) && daysOut >= CREW_NOTICE_MIN_DAYS && daysOut <= CREW_NOTICE_MAX_DAYS;
+}
+
+/**
+ * A one-off send for a single booking that missed the 8 to 10 day window
+ * (POST {"booking_ref": "..."}): same rule, any day up to departure.
+ */
+export function crewNoticeDueOneOff(travellers: number, daysOut: number): boolean {
+  return crewIsSmall(travellers) && daysOut >= 0;
 }
 
 export type CrewNoticeBooking = {
