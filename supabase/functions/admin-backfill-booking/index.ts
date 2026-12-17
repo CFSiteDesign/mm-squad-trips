@@ -17,6 +17,7 @@ import {
   countryForSlug,
 } from "../_shared/email.ts";
 import { loadItineraryBlock } from "../_shared/itinerary.ts";
+import { departureHeadsUp } from "../_shared/departure-notes.ts";
 
 function envClient() {
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -226,6 +227,7 @@ async function processSession(
           bookingUrl: `${APP_URL}/booking-success?session_id=${encodeURIComponent(sessionId)}`,
           hasBalance: balanceTotal > 0,
           creatorCode: m.creator_code || null,
+          headsUp: departureHeadsUp(m.trip_slug as string, m.departure_date as string),
         });
         await sendEmail({ to: m.lead_email as string, subject, html, templateName: "backfill_booking_confirmation" });
         await sb.from("bookings").update({ trip_confirmed_notified_at: new Date().toISOString() }).eq("stripe_session_id", sessionId);

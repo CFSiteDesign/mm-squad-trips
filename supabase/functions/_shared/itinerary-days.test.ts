@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { itineraryText, offWeekday, type TripItinerary } from "./itinerary-days.ts";
+import { itineraryText, offWeekday, pickItinerary, type TripItinerary } from "./itinerary-days.ts";
 
 const it: TripItinerary = {
   edition: "", booked_before: null, source: "NEW SHEET", start_weekday: 4,
@@ -29,4 +29,20 @@ Deno.test("no date means undated days, and no itinerary says so", () => {
   assert(text.startsWith("*Day 1 · Welcome*"));
   assertEquals(offWeekday(it, ""), null);
   assertEquals(itineraryText(null, "2026-12-31", ["*SOL-PHI-001*"]), "*SOL-PHI-001*\nNo day-by-day has been added for this trip yet.");
+});
+
+// Brief 17 Dec 2026: the Koh Rong package's 30 Dec departure has its own days (New Year's Eve), for everyone on it.
+Deno.test("a departure's own edition is picked for that date only, whenever they booked", () => {
+  const mk = (edition: string, booked_before: string | null, source: string): TripItinerary => ({ edition, booked_before, source, start_weekday: 3, days: [] });
+  const onSale = mk("", null, "ON SALE");
+  const nye = mk("2026-12-30", null, "NYE");
+  const old = mk("old-route", "2026-11-11T00:00:00Z", "OLD");
+  // The NYE row listed first must not become the default for other dates.
+  const all = [nye, onSale, old];
+  assertEquals(pickItinerary(all, new Date("2026-12-01T00:00:00Z"), "2026-12-30")?.source, "NYE");
+  assertEquals(pickItinerary(all, new Date("2026-10-01T00:00:00Z"), "2026-12-30")?.source, "NYE");
+  assertEquals(pickItinerary(all, new Date("2026-12-01T00:00:00Z"), "2027-01-06")?.source, "ON SALE");
+  assertEquals(pickItinerary(all, new Date("2026-10-01T00:00:00Z"), "2027-01-06")?.source, "OLD");
+  assertEquals(pickItinerary(all, new Date("2026-12-01T00:00:00Z"))?.source, "ON SALE");
+  assertEquals(pickItinerary([nye], new Date("2026-12-01T00:00:00Z"), "2027-01-06"), null);
 });

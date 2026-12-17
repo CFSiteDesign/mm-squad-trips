@@ -3,7 +3,7 @@
 // included, the day plan, a pick of Wednesdays, and the same checkout as every
 // trip (useCheckout + CheckoutPanel), so payment, the guest and team emails and
 // admin all work as they do for ALL IN.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, AlertCircle } from "lucide-react";
@@ -19,6 +19,7 @@ import { buildTripEcommerceItem, CONVERSION_TYPE_ALL_IN, markCheckoutEventOnce }
 import { usePageTitle } from "@/seo/use-page-title";
 import { PACKAGE, PACKAGE_SLUG } from "@/data/koh-rong-package";
 import type { Trip, Departure } from "@/types/trip";
+import { departureHeadsUp, type DepartureHeadsUp } from "../../supabase/functions/_shared/departure-notes";
 
 const scrollToBooking = () => {
   const el = document.getElementById("booking");
@@ -40,6 +41,27 @@ export default function KohRongPackage() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const open = weeks.find((d) => d.id === pickedId) ?? weeks[0] ?? null;
   const price = open?.price ?? trip?.defaultPrice ?? PACKAGE.price;
+
+  // A departure whose days differ (New Year's Eve, brief 17 Dec 2026) pops up a heads-up when it's picked. It's also
+  // the first date, picked for you, so it pops up once when you reach the booking section with it still picked.
+  const [popup, setPopup] = useState<DepartureHeadsUp | null>(null);
+  const headsUp = open ? departureHeadsUp(PACKAGE_SLUG, open.date) : null;
+  const seenOnArrival = useRef(false);
+  const pick = (id: string) => {
+    setPickedId(id);
+    const d = weeks.find((w) => w.id === id);
+    const note = d ? departureHeadsUp(PACKAGE_SLUG, d.date) : null;
+    if (note) { seenOnArrival.current = true; setPopup(note); }
+  };
+  useEffect(() => {
+    const el = document.getElementById("booking");
+    if (!el || !headsUp || seenOnArrival.current || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !seenOnArrival.current) { seenOnArrival.current = true; setPopup(headsUp); io.disconnect(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [headsUp]);
 
   useEffect(() => {
     if (!trip || !markCheckoutEventOnce("view_item", trip.slug)) return;
@@ -128,8 +150,8 @@ export default function KohRongPackage() {
               <div className="h-64 w-full border-[3px] border-mm-black/20 bg-mm-black/5" />
             ) : trip && open ? (
               <>
-                <WeekPicker weeks={weeks} picked={open} onPick={setPickedId} />
-                <PackageCheckout key={open.id} trip={trip} departure={open} />
+                <WeekPicker weeks={weeks} picked={open} onPick={pick} />
+                <PackageCheckout key={open.id} trip={trip} departure={open} headsUp={headsUp} />
               </>
             ) : (
               <div className="border-[3px] border-mm-black bg-mm-bone p-5 shadow-mm-sm">
@@ -147,6 +169,40 @@ export default function KohRongPackage() {
 
       <SiteFooter />
       {open && <StickyCta onClick={scrollToBooking} label={`BOOK FOR ${formatPrice(price)}`} />}
+      {popup && <HeadsUpPopup note={popup} onClose={() => setPopup(null)} />}
+    </div>
+  );
+}
+
+function HeadsUpPopup({ note, onClose }: { note: DepartureHeadsUp; onClose: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    button.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-mm-black/70 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="heads-up-title"
+        aria-describedby="heads-up-body"
+        className="w-full max-w-md border-[4px] border-mm-black bg-mm-lime p-6 shadow-mm-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="heads-up-title" className="font-display text-4xl leading-none text-mm-black">{note.title}</h2>
+        <p id="heads-up-body" className="mt-3 text-base leading-snug text-mm-black">{note.body}</p>
+        <button
+          ref={button}
+          type="button"
+          onClick={onClose}
+          className="mt-5 inline-flex items-center gap-2 border-[3px] border-mm-black bg-mm-pink px-5 py-3 font-sticker text-xs tracking-[0.14em] text-mm-black shadow-mm-sm"
+        >
+          GOT IT <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -188,7 +244,7 @@ function WeekPicker({ weeks, picked, onPick }: { weeks: Departure[]; picked: Dep
   );
 }
 
-function PackageCheckout({ trip, departure }: { trip: Trip; departure: Departure }) {
+function PackageCheckout({ trip, departure, headsUp }: { trip: Trip; departure: Departure; headsUp?: DepartureHeadsUp | null }) {
   const checkout = useCheckout(trip, departure);
   const pay = paymentLine(departure.date, 1, departure.price, trip.slug);
 
@@ -211,6 +267,12 @@ function PackageCheckout({ trip, departure }: { trip: Trip; departure: Departure
           <span className="text-xs text-mm-black/60">/person</span>
         </div>
       </div>
+
+      {headsUp && (
+        <div className="border-b-[3px] border-mm-black bg-mm-pink px-4 py-3 text-sm leading-snug text-mm-black">
+          <strong>{headsUp.title}</strong> {headsUp.body}
+        </div>
+      )}
 
       {/* Deposit terms on the page, not only at Stripe's last step */}
       <div className="border-b-[3px] border-mm-black bg-mm-lime px-4 py-3 text-sm leading-snug text-mm-black/85">

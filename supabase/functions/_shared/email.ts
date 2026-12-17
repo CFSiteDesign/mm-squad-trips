@@ -239,7 +239,12 @@ export function bookingConfirmedEmail(v: {
   nothingChargedToday?: boolean;
   /** An ALL IN booked through the trip builder (10 Dec 2026): anything still owed is on that trip's own payment plan, so there's no ALL IN balance or pay link. */
   tripBuilderRef?: string;
+  /** A change to this one departure (departureHeadsUp), e.g. the Koh Rong package on New Year's Eve. */
+  headsUp?: { title: string; body: string } | null;
 }): { subject: string; html: string } {
+  const headsUpBlock = v.headsUp
+    ? `<p style="margin:0 0 16px 0;padding:10px 12px;border:2px solid #0a0a0a;background:#ccff01"><strong>${escapeHtml(v.headsUp.title)}</strong> ${escapeHtml(v.headsUp.body)}</p>`
+    : "";
   const balanceBlock = v.tripBuilderRef && v.hasBalance
     ? `<p style="margin:0 0 16px 0">Your remaining payments stay on your trip builder plan, <strong>${escapeHtml(v.tripBuilderRef)}</strong>. Nothing changes there.</p>`
     : v.hasBalance
@@ -261,7 +266,7 @@ export function bookingConfirmedEmail(v: {
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
 <p style="margin:0 0 12px 0">You're booked on <strong>{{tripName}}</strong> on <strong>{{departureDate}}</strong>. You're locked in.</p>
-{{creatorPerks}}
+${headsUpBlock}{{creatorPerks}}
 ${balanceBlock}
 <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</p>
 <p style="margin:0 0 20px 0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong> · <a href="{{bookingUrl}}" style="color:#0a0a0a">View booking</a></p>

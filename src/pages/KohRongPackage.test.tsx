@@ -66,4 +66,32 @@ describe("Koh Rong Ultimate Party Package page", () => {
     expect(plan.textContent).not.toMatch(/festival|Dec\b|December/i);
     expect(document.body.textContent).not.toMatch(/post-festival|Transfer from Koh Sdach/i);
   });
+
+  // Brief 17 Dec 2026: the 30 Dec departure has New Year's Eve on day 2, so picking it pops up a heads-up.
+  it("pops up the New Year's Eve heads-up when 30 Dec is picked, and not for other dates", async () => {
+    trip.departures.push(wed("2026-12-30"));
+    try {
+      renderPage();
+      await screen.findByText("PICK YOUR WEDNESDAY CHECK-IN");
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "WED 6 JAN" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "WED 30 DEC" }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("HEADS UP!")).toBeTruthy();
+      expect(dialog.textContent).toContain("New Year's Eve will be Koh Rong Boat Party with the after party at Mad Monkey instead of Soundgarden, and your beach day will be Day 3. It's gonna be epic!");
+      // The same words stay on the booking for that date after closing it.
+      fireEvent.click(within(dialog).getByRole("button", { name: /GOT IT/ }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByTestId("checkout").textContent).toBe("2026-12-30");
+      expect(document.body.textContent).toContain("your beach day will be Day 3");
+
+      fireEvent.click(screen.getByRole("button", { name: "WED 6 JAN" }));
+      expect(document.body.textContent).not.toContain("your beach day will be Day 3");
+    } finally {
+      trip.departures.pop();
+    }
+  });
 });

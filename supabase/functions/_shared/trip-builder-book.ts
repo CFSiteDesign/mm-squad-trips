@@ -5,6 +5,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0
 import { cancelBookingValues } from "./booking-cancel.ts";
 import { bookingConfirmedEmail, bookingOpsNotificationEmail, countryForSlug, OPS_NOTIFY_EMAILS, opsCcForTrip, sendEmail, tripCountdownEmail } from "./email.ts";
 import { loadItineraryBlock } from "./itinerary.ts";
+import { departureHeadsUp } from "./departure-notes.ts";
 import { tripCountryFromSlug, tripFinalDetails } from "./trip-details.ts";
 import { guestTripUrl, readSummary, signGuestKey, type Stop, type Summary } from "./trip-builder-crew.ts";
 import { addDays, cancelUnpaid, type Item, paidSoFar, readSchedule } from "./trip-builder-pay.ts";
@@ -169,7 +170,7 @@ async function sendGuestAllInEmails(sb: SupabaseClient, a: {
       balanceAmount: "", balanceDueDate: "", payBalanceUrl: "", bookingRef: a.ref,
       // Their trip builder page: the ALL IN "view booking" page looks the booking up in Stripe, which a trip builder booking isn't.
       bookingUrl: guestTripUrl(null, a.ref, await signGuestKey(a.ref).catch(() => undefined)),
-      hasBalance: a.owed, tripBuilderRef: a.ref,
+      hasBalance: a.owed, tripBuilderRef: a.ref, headsUp: departureHeadsUp(a.slug, a.start),
     });
     await sendEmail({ to: a.guest, subject: confirmed.subject, html: confirmed.html, templateName: "booking_confirmed" });
     stamp.trip_confirmed_notified_at = new Date().toISOString();
@@ -181,7 +182,7 @@ async function sendGuestAllInEmails(sb: SupabaseClient, a: {
   if (daysToGo !== null) {
     try {
       const country = countryForSlug(a.slug);
-      const details = tripFinalDetails(a.slug);
+      const details = tripFinalDetails(a.slug, a.start);
       // The same countdown the daily run sends to a paid ALL IN guest. What's left on a trip builder plan is chased by that plan, not here.
       const countdown = tripCountdownEmail({
         firstName: a.firstName, tripCountry: tripCountryFromSlug(a.slug), tripName: a.tripDays && country ? `${a.tripDays}-day ${country}` : country || "your trip",

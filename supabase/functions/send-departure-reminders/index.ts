@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
     const countryName = tripSlug.split("-")[0].replace(/^./, (c) => c.toUpperCase());
     const tripName = dep?.trips?.days && countryName ? `${dep.trips.days}-day ${countryName}` : countryName || "your trip";
     const country = tripCountryFromSlug(tripSlug);
-    const details = tripFinalDetails(tripSlug);
+    const details = tripFinalDetails(tripSlug, depDate);
     const bookingRef =
       (row.booking_ref as string) || (row.stripe_session_id as string);
     const firstName =

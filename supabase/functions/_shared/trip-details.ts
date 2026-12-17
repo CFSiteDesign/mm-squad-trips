@@ -183,9 +183,30 @@ const DEFAULT_DETAILS: TripFinalDetails = {
   ]),
 };
 
-export function tripFinalDetails(slug: string | null | undefined): TripFinalDetails {
+// One departure's own final details, when its days differ from the usual week (key: slug@date). Koh Rong package,
+// New Year's Eve (brief 17 Dec 2026): the boat party moves to Thursday 31 Dec with the after party at Mad Monkey
+// instead of Soundgarden, and the beach day moves to Friday 1 Jan.
+const DEPARTURE_DETAILS: Record<string, TripFinalDetails> = {
+  "cambodia-post-festival@2026-12-30": {
+    whatsappUrl: KOH_RONG_CHAT[0].url,
+    finalDetailsHtml:
+      block("Final details: Koh Rong Ultimate Party Package", [
+        "<strong>Heads up:</strong> your itinerary is slightly different on this departure date because of New Year's Eve.",
+        "<strong>Wednesday 30 Dec:</strong> arrive on Koh Rong and join the Mad Monkey Meet Up for a welcome cocktail, then 2 hours of free-flow beer, spirits and cocktails and the hostel's social activities.",
+        "<strong>Where you're staying:</strong> 5 nights at Mad Monkey Koh Rong, with breakfast every day and a free drink every night at the Meet Up.",
+        "<strong>Thursday 31 Dec, New Year's Eve:</strong> pre-party at Treehouse, the Koh Rong Boat Party with $10 of bar credit, then the after party at Mad Monkey instead of Soundgarden.",
+        "<strong>Friday 1 Jan:</strong> beach day.",
+        "<strong>Saturday 2 Jan:</strong> Nestival. Doors open at midday, with free-flow beer from 1-3pm.",
+        "<strong>Check out:</strong> Monday 4 Jan.",
+      ]) + chatsBlock(KOH_RONG_CHAT),
+  },
+};
+
+/** The trip's final details for the countdown email. A departure with its own (DEPARTURE_DETAILS) gets those. */
+export function tripFinalDetails(slug: string | null | undefined, departureDate?: string | null): TripFinalDetails {
   if (!slug) return DEFAULT_DETAILS;
-  return TRIP_DETAILS[slug.toLowerCase()] ?? DEFAULT_DETAILS;
+  const own = departureDate ? DEPARTURE_DETAILS[`${slug.toLowerCase()}@${departureDate.slice(0, 10)}`] : undefined;
+  return own ?? TRIP_DETAILS[slug.toLowerCase()] ?? DEFAULT_DETAILS;
 }
 
 export function tripCountryFromSlug(slug: string | null | undefined): string {

@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
         const { data: its, error: itErr } = await sb.from("trip_itineraries").select("edition,booked_before,source,start_weekday,days").eq("trip_slug", slug);
         if (itErr) return jr({ error: itErr.message }, 400);
         const bookedAt = row.created_at ? new Date(row.created_at) : new Date();
-        itinerary = pickItinerary((its ?? []) as TripItinerary[], isNaN(bookedAt.getTime()) ? new Date() : bookedAt);
+        itinerary = pickItinerary((its ?? []) as TripItinerary[], isNaN(bookedAt.getTime()) ? new Date() : bookedAt, row.departures?.departure_date);
       }
       return jr({ trip_name: row.trips?.name ?? null, departure_date: row.departures?.departure_date ?? null, itinerary });
     }

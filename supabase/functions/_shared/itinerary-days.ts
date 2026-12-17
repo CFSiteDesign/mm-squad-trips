@@ -28,12 +28,25 @@ export function dayDate(departureDate: string, dayNumber: number): string {
   return `${DOW[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-/** The version this guest bought: an older route if they booked before it changed, otherwise the one on sale. */
-export function pickItinerary(all: TripItinerary[], bookedAt: Date): TripItinerary | null {
-  const older = all
+/**
+ * An edition named after a departure date ("2026-12-30") is that one departure's own day-by-day, for everyone on it,
+ * whenever they booked. First one: the Koh Rong package's New Year's Eve departure (brief 17 Dec 2026).
+ */
+export const isDepartureEdition = (i: Pick<TripItinerary, "edition">) => /^\d{4}-\d{2}-\d{2}$/.test(i.edition ?? "");
+
+/**
+ * The version this guest gets: their departure's own day-by-day if it has one, otherwise an older route if they booked
+ * before it changed, otherwise the one on sale. Another departure's own edition is never picked.
+ */
+export function pickItinerary(all: TripItinerary[], bookedAt: Date, departureDate?: string | null): TripItinerary | null {
+  const day = departureDate ? departureDate.slice(0, 10) : "";
+  const own = day ? all.find((i) => isDepartureEdition(i) && i.edition === day) : undefined;
+  if (own) return own;
+  const routes = all.filter((i) => !isDepartureEdition(i));
+  const older = routes
     .filter((i) => i.booked_before && bookedAt.getTime() < Date.parse(i.booked_before))
     .sort((a, b) => Date.parse(a.booked_before!) - Date.parse(b.booked_before!));
-  return older[0] ?? all.find((i) => !i.booked_before) ?? null;
+  return older[0] ?? routes.find((i) => !i.booked_before) ?? null;
 }
 
 /** When the departure falls on another weekday than the sheet was built for, the days need checking. Null when it's fine. */

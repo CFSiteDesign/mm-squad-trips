@@ -20,6 +20,7 @@ import {
   bookingNotSavedOpsEmail,
 } from "../_shared/email.ts";
 import { loadItineraryBlock } from "../_shared/itinerary.ts";
+import { departureHeadsUp } from "../_shared/departure-notes.ts";
 import { BOOKING_NOT_SAVED_TEMPLATE, isDuplicateSave } from "../_shared/booking-save.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
 import { enqueueKlaviyo } from "../_shared/klaviyo.ts";
@@ -612,6 +613,7 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
           hasBalance: balanceTotal > 0,
           nothingChargedToday: session.mode === "setup",
           creatorCode: m.creator_code || null,
+          headsUp: departureHeadsUp(m.trip_slug as string, m.departure_date as string),
         });
         sendEmail({ to: m.lead_email as string, subject, html, templateName: "booking_confirmed" }).catch((e) => console.warn("solo-confirmation email failed", e));
         // Kept as the "told they are confirmed" stamp.

@@ -48,7 +48,7 @@ ${rows}
  * the team still gets the normal email, just without this part.
  */
 export function loadItineraryBlock(sb: SupabaseClient, tripSlug: string | null | undefined, departureDate: string, bookedAt: Date): Promise<string> {
-  return loadBlock(sb, tripSlug, (all) => itineraryBlock(pickItinerary(all, bookedAt), departureDate));
+  return loadBlock(sb, tripSlug, (all) => itineraryBlock(pickItinerary(all, bookedAt, departureDate), departureDate));
 }
 
 export type TeamItineraryBooking = { ref: string; bookedAt: Date };
@@ -60,10 +60,10 @@ export type TeamItineraryBooking = { ref: string; bookedAt: Date };
 export function teamItineraryBlocks(all: TripItinerary[], departureDate: string, bookings: TeamItineraryBooking[]): string {
   const byRoute = new Map<TripItinerary | null, string[]>();
   for (const b of bookings) {
-    const it = pickItinerary(all, b.bookedAt);
+    const it = pickItinerary(all, b.bookedAt, departureDate);
     byRoute.set(it, [...(byRoute.get(it) ?? []), b.ref]);
   }
-  if (byRoute.size === 0) return itineraryBlock(pickItinerary(all, new Date()), departureDate);
+  if (byRoute.size === 0) return itineraryBlock(pickItinerary(all, new Date(), departureDate), departureDate);
   if (byRoute.size === 1) return itineraryBlock([...byRoute.keys()][0], departureDate);
   return [...byRoute].map(([it, refs]) => itineraryBlock(it, departureDate, refs)).join("\n");
 }
