@@ -29,7 +29,7 @@ const PRICING: Record<string, SlugPricing> = {
     "2026-09": { price: 850, strikethrough: 1200 },
     "2026-10": { price: 850, strikethrough: 1200 },
     "2026-11": { price: 850, strikethrough: 1200 },
-    "2026-12": { price: 850, strikethrough: 1200 },
+    "2026-12": { price: 940, strikethrough: 1200 },
   },
 };
 

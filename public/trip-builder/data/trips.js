@@ -3,7 +3,7 @@
    ALL_IN   — the packaged crew trips (prices, departures, inclusions from
               madmonkeyhostels.com/all-in-trips + the trip PDFs, Oct 2026).
               Thailand and Laos are live, and every "from" price matches the ALL IN site
-              (Cambodia $650, Indonesia $700, Laos $400): the ALL IN site is the source of truth.
+              (Cambodia $650, Indonesia $700, Laos $460; Laos and Vietnam raised 17 Dec 2026): the ALL IN site is the source of truth.
               days   = how the trip is sold ("14-Day"). nights = nights from the departure to the
                        end date on the ALL IN site's date list; the planner uses nights, so a
                        trip sold as "7-Day" that ends a week later on the same weekday is 7 nights.
@@ -43,12 +43,12 @@
               { mates: 6, perk: 'free', long: 'Rally 6 mates and the Squad Leader goes free.' }];
 
   MM.ALL_IN = [
-    { id: 'vietnam', nStops: 5, n: 'Vietnam', tag: 'Hanoi → Lan Ha Bay → Ha Giang Loop → Ninh Binh → Hoi An', kicker: 'Northern + Central', days: 14, usd: 850,
+    { id: 'vietnam', nStops: 5, n: 'Vietnam', tag: 'Hanoi → Lan Ha Bay → Ha Giang Loop → Ninh Binh → Hoi An', kicker: 'Northern + Central', days: 14, usd: 940,
       dep: 3, nights: 13, until: 'May 2027', status: 'live', col: 'lime', max: 20, meals: '11 breakfasts · 7 lunches · 5 dinners',
       pitch: 'Beer Street in Hanoi, an overnight cruise through Lan Ha Bay, the Loop at altitude, Ninh Binh\'s water caves, then Hoi An. Every bucket-list moment, one crew.',
       hl: ['Ma Pi Leng Pass', 'Ninh Binh', 'Bamboo boats', 'Train Street'], img: ['ninh-binh-day-trip-hoa-lu-trang-an-mua-cave', 'hanoi'],
       stops: [S('hanoi', 4, ['Lan Ha', 'Ha Giang Loop · 4 days, Easy', 'Ninh Binh', 'Street food + Train', 'White Party']), S('hoi-an', 4, ['Cooking class', 'Sunset river', 'Basket', 'bike tour'])] },
-    { id: 'loop', nStops: 2, n: 'Ha Giang Loop', tag: 'Hanoi → Ha Giang Loop', kicker: 'Short + spicy', days: 7, usd: 310,
+    { id: 'loop', nStops: 2, n: 'Ha Giang Loop', tag: 'Hanoi → Ha Giang Loop', kicker: 'Short + spicy', days: 7, usd: 360,
       dep: 3, nights: 7, until: 'May 2027', status: 'live', col: 'pink', max: 20, meals: '7 breakfasts · 3 lunches · 4 dinners',
       pitch: 'Street food in Hanoi, then four days through towering peaks, epic passes and homestay dinners on the legendary Loop.',
       hl: ['Train Street', 'Khau Lan Waterfall', 'Ma Pi Leng Pass', 'Ancient villages'], img: ['the-ha-giang-loop-tour-4d-3n-easy-rider', 'hanoi'],
@@ -76,7 +76,7 @@
       hl: ['Elephant sanctuary', 'Bamboo rafting', 'Lod Cave', 'Tipsy tubing'], img: ['karaoke-night-bkk', 'chiang-mai'],
       stops: [S('bangkok', 2, ['Old Town', 'Bangkok pub crawl', 'Beats']), S('chiang-mai', 3, ['Elephant', 'Day Party', 'Ultimate Pub Crawl', 'Grand Canyon']),
               S('pai', 3, ['Tipsy tubing', 'Lod Cave', 'Sunset at Pai']), S('chiang-mai', 1, ['Game Night'])] },
-    { id: 'laos', nStops: 4, n: 'Laos', tag: 'Luang Prabang → Nong Khiaw → Muang Ngoi → Vang Vieng', kicker: 'Waterfalls + karsts', days: 10, usd: 400,
+    { id: 'laos', nStops: 4, n: 'Laos', tag: 'Luang Prabang → Nong Khiaw → Muang Ngoi → Vang Vieng', kicker: 'Waterfalls + karsts', days: 10, usd: 460,
       dep: 0, nights: 9, until: 'May 2027', status: 'live', col: 'cyan', max: 20, meals: 'Lunch on the Kuang Si + Vang Vieng tours',
       pitch: 'Golden temples and Kuang Si falls, a mountain camp and river villages around Nong Khiaw, then caves, kayaking, ziplines and a sunset paramotor in Vang Vieng.',
       hl: ['Kuang Si Falls', 'Nong Khiaw viewpoint', 'Sunset paramotor', 'Tipsy tubing'], img: ['kuang-si-waterfall', 'vang-vieng-tipsy-tubing'],
