@@ -79,7 +79,7 @@
 
   /* ---------------- VANG VIENG ---------------- */
   A('vang-vieng', 'vang-vieng-tipsy-tubing', 'Tipsy tubing on the Nam Song', 'day', 7.05, 'half', '', 'party water adventure', st({}));
-  A('vang-vieng', 'vang-vieng-pub-crawl', 'Vang Vieng pub crawl', 'night', 6.82, 'eve', 'Wed Sat', 'party');
+  A('vang-vieng', 'vang-vieng-pub-crawl', 'Vang Vieng pub crawl', 'night', 6.82, 'eve', 'Wed Thu Fri Sat Sun', 'party');
   A('vang-vieng', null, 'Blue Lagoons, Nang Far cave + kayak (full day)', 'day', 45, 'full', '', 'nature water adventure', st(EST));
   A('vang-vieng', null, 'Sunset paramotor over the karsts', 'day', 130, 'eve', '', 'adventure', st(EST));
   A('vang-vieng', null, 'Zipline + Phakai viewpoint', 'day', 20, 'half', '', 'adventure nature', EST);
