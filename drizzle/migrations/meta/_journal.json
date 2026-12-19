@@ -141,6 +141,13 @@
       "when": 1796437699508,
       "tag": "0019_gili_boat_day",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797652745437,
+      "tag": "0020_admin_updates",
+      "breakpoints": true
     }
   ]
 }

@@ -401,6 +401,7 @@ export type Database = {
           id: string
           min_bookings_to_confirm: number
           owner_code: string | null
+          price: number | null
           spots_remaining: number
           status: string
           team_reminder_1d_sent_at: string | null
@@ -422,6 +423,7 @@ export type Database = {
           id?: string
           min_bookings_to_confirm?: number
           owner_code?: string | null
+          price?: number | null
           spots_remaining?: number
           status?: string
           team_reminder_1d_sent_at?: string | null
@@ -442,6 +444,7 @@ export type Database = {
           id?: string
           min_bookings_to_confirm?: number
           owner_code?: string | null
+          price?: number | null
           spots_remaining?: number
           status?: string
           team_reminder_1d_sent_at?: string | null
@@ -536,6 +539,7 @@ export type Database = {
           cc: string | null
           created_at: string
           error_message: string | null
+          html: string | null
           id: string
           metadata: Json | null
           provider_message_id: string | null
@@ -549,6 +553,7 @@ export type Database = {
           cc?: string | null
           created_at?: string
           error_message?: string | null
+          html?: string | null
           id?: string
           metadata?: Json | null
           provider_message_id?: string | null
@@ -561,6 +566,7 @@ export type Database = {
           cc?: string | null
           created_at?: string
           error_message?: string | null
+          html?: string | null
           id?: string
           metadata?: Json | null
           provider_message_id?: string | null
