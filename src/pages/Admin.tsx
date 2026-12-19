@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { RefreshCw, Copy, Paperclip, ExternalLink, Trash2, CalendarDays } from "lucide-react";
+import { RefreshCw, Copy, Paperclip, ExternalLink, Trash2, CalendarDays, Pencil, ChevronDown, ChevronRight } from "lucide-react";
 import { adminLogin, adminApi, bookingSheets, driveLink, driveLinkProblem, type BookingSheet, addCompBooking, queueMmkReminder, backfillMmkReminders, listMmkReminderJobs, getAdminToken, setAdminToken, setAdminPreview, type AdminTable, type MmkQueueJob } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,12 @@ import SquadAdmin, { clearSquadCache } from "./SquadAdmin";
 import TripBuilderAdmin from "@/components/admin/TripBuilderAdmin";
 import { CancelBookingDialog, RefundLine } from "@/components/admin/CancelBookingDialog";
 import { BookingItineraryDialog } from "@/components/admin/BookingItineraryDialog";
+import { DeparturesCalendar } from "@/components/admin/DeparturesCalendar";
+import { EmailLogPanel } from "@/components/admin/EmailLogPanel";
+import { TRIP_HEROES } from "@/components/admin/trip-heroes";
+import { BASE_PATH } from "@/lib/base-path";
+import { type CodeForm, type CodeKind, EMPTY_CODE, codeFormFrom, codeValues } from "@/components/admin/code-form";
+import { type Booking, type BookingFilters, type StatusFilter, type TripInfo, buildBookings, bookingMoney, filterBookings, money, niceDate, sectionBookings, todayISO, whenLabel } from "@/components/admin/bookings-view";
 
 type TravelerInfo = {
   role: string;
@@ -263,13 +269,15 @@ const COLUMNS: Record<AdminTable, ColumnDef[]> = {
   ],
 };
 
-const TABS: { id: AdminTable; label: string }[] = [
+// Admin brief, 19 Dec 2026: Trips are photo squares, Departures a calendar, Emails open to show what was sent,
+// and Discounts + Creators share one tab. Pricing and Bookings still use TableEditor.
+const TABS: { id: AdminTable | "discounts_creators"; label: string }[] = [
   { id: "trips", label: "Trips" },
   { id: "departures", label: "Departures" },
   { id: "pricing_calendar", label: "Pricing" },
-  { id: "discount_codes", label: "Discounts" },
   { id: "bookings", label: "Bookings" },
   { id: "email_send_log", label: "Emails" },
+  { id: "discounts_creators", label: "Discounts + Creators" },
 ];
 
 
@@ -289,6 +297,8 @@ export default function Admin({ preview = false }: { preview?: boolean } = {}) {
     }
     lookupCache.trip = undefined;
     lookupCache.departure = undefined;
+    lookupCache.tripInfo = undefined;
+    lookupCache.depDate = undefined;
     clearSquadCache();
     setRefreshKey((k) => k + 1);
     toast.success("Data refreshed");
@@ -357,7 +367,7 @@ export default function Admin({ preview = false }: { preview?: boolean } = {}) {
           </div>
         ) : (
           <Tabs defaultValue={preview ? "journeys" : "trips"} className="mx-auto max-w-7xl">
-            <TabsList className="flex flex-wrap gap-1 rounded-none border-[2px] border-mm-black bg-mm-bone p-1">
+            <TabsList className="flex h-auto flex-wrap justify-start gap-1 rounded-none border-[2px] border-mm-black bg-mm-bone p-1">
               <TabsTrigger value="journeys" className="rounded-none data-[state=active]:bg-mm-pink data-[state=active]:text-mm-bone">
                 Guest journeys
               </TabsTrigger>
@@ -369,16 +379,17 @@ export default function Admin({ preview = false }: { preview?: boolean } = {}) {
               <TabsTrigger value="leaderboard" className="rounded-none data-[state=active]:bg-mm-pink data-[state=active]:text-mm-bone">
                 Leaderboard
               </TabsTrigger>
-              <TabsTrigger value="creators" className="rounded-none data-[state=active]:bg-mm-pink data-[state=active]:text-mm-bone">
-                Creators
-              </TabsTrigger>
               <TabsTrigger value="links" className="rounded-none data-[state=active]:bg-mm-pink data-[state=active]:text-mm-bone">
                 Booking Links
               </TabsTrigger>
             </TabsList>
             {TABS.map((t) => (
               <TabsContent key={t.id} value={t.id} className="mt-4">
-                <TableEditor table={t.id} refreshKey={refreshKey} />
+                {t.id === "trips" ? <TripsGrid refreshKey={refreshKey} />
+                  : t.id === "departures" ? <DeparturesTab refreshKey={refreshKey} />
+                  : t.id === "email_send_log" ? <EmailLogPanel refreshKey={refreshKey} />
+                  : t.id === "discounts_creators" ? <DiscountsCreators refreshKey={refreshKey} />
+                  : <TableEditor table={t.id} refreshKey={refreshKey} />}
               </TabsContent>
             ))}
             <TabsContent value="journeys" className="mt-4">
@@ -386,9 +397,6 @@ export default function Admin({ preview = false }: { preview?: boolean } = {}) {
             </TabsContent>
             <TabsContent value="leaderboard" className="mt-4">
               <StaffLeaderboard refreshKey={refreshKey} />
-            </TabsContent>
-            <TabsContent value="creators" className="mt-4">
-              <CreatorRevenue refreshKey={refreshKey} />
             </TabsContent>
             <TabsContent value="links" className="mt-4">
               <BookingLinkGenerator refreshKey={refreshKey} />
@@ -455,6 +463,10 @@ const lookupCache: {
   member?: Record<string, string>;
   groupMembers?: Record<string, string>;
   groupLeaders?: Record<string, LeaderInfo>;
+  /** Trip name as on the website, code, slug and days, by trip id (Bookings, 19 Dec 2026). */
+  tripInfo?: Record<string, TripInfo>;
+  /** Departure date by departure id. */
+  depDate?: Record<string, string>;
 } = {};
 
 function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: number }) {
@@ -469,6 +481,8 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
   const [rows, setRows] = useState<Row[]>(() => tableCache[table] ?? []);
   const [tripMap, setTripMap] = useState<Record<string, string>>(() => lookupCache.trip ?? {});
   const [departureMap, setDepartureMap] = useState<Record<string, string>>(() => lookupCache.departure ?? {});
+  const [tripInfo, setTripInfo] = useState<Record<string, TripInfo>>(() => lookupCache.tripInfo ?? {});
+  const [depDates, setDepDates] = useState<Record<string, string>>(() => lookupCache.depDate ?? {});
   const [discountMap, setDiscountMap] = useState<Record<string, string>>(() => lookupCache.discount ?? {});
   const [memberMap, setMemberMap] = useState<Record<string, string>>(() => lookupCache.member ?? {});
   const [groupMembersMap, setGroupMembersMap] = useState<Record<string, string>>(() => lookupCache.groupMembers ?? {});
@@ -498,7 +512,12 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
   const [klaviyoOpen, setKlaviyoOpen] = useState(false);
   const [runDateOpen, setRunDateOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  // Bookings (admin brief, 19 Dec 2026): filters, and the booking being cancelled.
+  const [bTrip, setBTrip] = useState("");
+  const [bFrom, setBFrom] = useState("");
+  const [bTo, setBTo] = useState("");
+  const [bStatus, setBStatus] = useState<StatusFilter>("Confirmed");
+  const [cancelFor, setCancelFor] = useState<Row | null>(null);
 
   async function reload(force = true) {
     const hasCached = !!tableCache[table];
@@ -552,17 +571,29 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
       if (needsTripLookup && (force || !lookupCache.trip)) {
         tasks.push(adminApi.list<Row>("trips", { limit: 1000 }).then((ts) => {
           const m: Record<string, string> = {};
-          for (const t of ts) m[String(t.id)] = String(t.code ?? t.name ?? t.id);
+          const info: Record<string, TripInfo> = {};
+          for (const t of ts) {
+            m[String(t.id)] = String(t.code ?? t.name ?? t.id);
+            info[String(t.id)] = { name: String(t.name ?? t.code ?? ""), code: String(t.code ?? ""), slug: String(t.slug ?? ""), days: Number(t.days) || 1 };
+          }
           lookupCache.trip = m;
+          lookupCache.tripInfo = info;
           setTripMap(m);
+          setTripInfo(info);
         }));
       }
       if (needsDepartureLookup && (force || !lookupCache.departure)) {
-        tasks.push(adminApi.list<Row>("departures", { limit: 1000 }).then((ds) => {
+        tasks.push(adminApi.list<Row>("departures", { limit: 2000 }).then((ds) => {
           const m: Record<string, string> = {};
-          for (const d of ds) m[String(d.id)] = String(d.departure_code ?? d.departure_date ?? d.id);
+          const dates: Record<string, string> = {};
+          for (const d of ds) {
+            m[String(d.id)] = String(d.departure_code ?? d.departure_date ?? d.id);
+            if (d.departure_date) dates[String(d.id)] = String(d.departure_date).slice(0, 10);
+          }
           lookupCache.departure = m;
+          lookupCache.depDate = dates;
           setDepartureMap(m);
+          setDepDates(dates);
         }));
       }
       if (needsDiscountLookup && (force || !lookupCache.discount)) {
@@ -613,29 +644,32 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
     return rows.filter((r) => JSON.stringify(r).toLowerCase().includes(s));
   }, [rows, search]);
 
-  // For bookings, keep rows sorted so members of the same group sit together (leader first)
-  const displayRows = useMemo(() => {
-    if (table !== "bookings") return filtered;
-    const groupOrder = new Map<string, number>();
-    filtered.forEach((r, i) => {
-      const gid = r.group_id ? String(r.group_id) : "";
-      if (gid && !groupOrder.has(gid)) groupOrder.set(gid, i);
-    });
-    return [...filtered].sort((a, b) => {
-      const ga = a.group_id ? String(a.group_id) : "";
-      const gb = b.group_id ? String(b.group_id) : "";
-      const oa = ga ? groupOrder.get(ga)! : filtered.indexOf(a);
-      const ob = gb ? groupOrder.get(gb)! : filtered.indexOf(b);
-      if (oa !== ob) return oa - ob;
-      // Inside the same group: leader first, then by created_at
-      const la = String(a.booking_type ?? "").toLowerCase().includes("lead") ? 0 : 1;
-      const lb = String(b.booking_type ?? "").toLowerCase().includes("lead") ? 0 : 1;
-      if (la !== lb) return la - lb;
-      return String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
-    });
-  }, [filtered, table]);
+  // Bookings draw their own grouped view (BookingsList); every other table lists its rows as loaded.
+  const displayRows = filtered;
 
 
+
+  const bookingFilters: BookingFilters = { trip: bTrip, from: bFrom, to: bTo, status: bStatus, search };
+  const allBookings = useMemo(
+    () => (table === "bookings" ? buildBookings(rows, tripInfo, depDates, todayISO()) : []),
+    [table, rows, tripInfo, depDates],
+  );
+  const shownBookings = useMemo(
+    () => filterBookings(allBookings, bookingFilters),
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+    [allBookings, bTrip, bFrom, bTo, bStatus, search],
+  );
+  const statusCounts = useMemo(() => ({
+    Confirmed: allBookings.filter((b) => !b.cancelled).length,
+    Cancelled: allBookings.filter((b) => b.cancelled).length,
+  }), [allBookings]);
+
+  function setBookingEmail(b: Booking, email: string) {
+    const ids = new Set(b.all.map((r) => String(r.id)));
+    const next = rows.map((r) => (ids.has(String(r.id)) ? { ...r, lead_email: email } : r));
+    tableCache[table] = next;
+    setRows(next);
+  }
 
   async function handleDelete(id: string) {
     if (!confirm("Delete this row?")) return;
@@ -651,7 +685,8 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
   function exportCsv() {
     const headers = csvCols.map((c) => c.label);
     const lines = [headers.join(",")];
-    for (const r of filtered) {
+    const csvRows = table === "bookings" ? shownBookings.flatMap((b) => b.all) : filtered;
+    for (const r of csvRows) {
       lines.push(csvCols.map((c) => {
 
         let v: unknown = c.compute ? c.compute(r, ctx) : r[c.key];
@@ -681,7 +716,13 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
           onChange={(e) => setSearch(e.target.value)}
           className="h-9 max-w-xs rounded-none border-[2px] border-mm-black bg-mm-paper"
         />
-        <span className="text-xs text-mm-black/60">{filtered.length} row{filtered.length === 1 ? "" : "s"}</span>
+        {table === "bookings" ? (
+          <span className="text-xs text-mm-black/60">
+            {shownBookings.length} booking{shownBookings.length === 1 ? "" : "s"} · {shownBookings.reduce((n, b) => n + b.guests, 0)} guests
+          </span>
+        ) : (
+          <span className="text-xs text-mm-black/60">{filtered.length} row{filtered.length === 1 ? "" : "s"}</span>
+        )}
         <div className="ml-auto flex gap-2">
           <Button variant="outline" onClick={exportCsv} className="rounded-none border-[2px] border-mm-black">
             EXPORT CSV
@@ -726,6 +767,55 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
       </div>
 
 
+      {table === "bookings" ? (
+        <>
+          <div className="flex flex-wrap items-end gap-3 border-b-[2px] border-mm-black bg-mm-paper p-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-sticker text-[10px] tracking-[0.1em]">TRIP</span>
+              <select value={bTrip} onChange={(e) => setBTrip(e.target.value)} className="h-9 border-[2px] border-mm-black bg-mm-bone px-2 text-sm">
+                <option value="">All trips</option>
+                {Object.entries(tripInfo).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, t]) => (
+                  <option key={id} value={id}>{t.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-sticker text-[10px] tracking-[0.1em]">DEPARTS FROM</span>
+              <input type="date" value={bFrom} onChange={(e) => setBFrom(e.target.value)} className="h-9 border-[2px] border-mm-black bg-mm-bone px-2 text-sm" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-sticker text-[10px] tracking-[0.1em]">TO</span>
+              <input type="date" value={bTo} min={bFrom || undefined} onChange={(e) => setBTo(e.target.value)} className="h-9 border-[2px] border-mm-black bg-mm-bone px-2 text-sm" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-sticker text-[10px] tracking-[0.1em]">STATUS</span>
+              <select value={bStatus} onChange={(e) => setBStatus(e.target.value as StatusFilter)} className="h-9 border-[2px] border-mm-black bg-mm-bone px-2 text-sm">
+                <option value="Confirmed">Confirmed ({statusCounts.Confirmed})</option>
+                <option value="Cancelled">Cancelled ({statusCounts.Cancelled})</option>
+                <option value="all">All ({statusCounts.Confirmed + statusCounts.Cancelled})</option>
+              </select>
+            </label>
+            {(bTrip || bFrom || bTo || bStatus !== "Confirmed") && (
+              <button onClick={() => { setBTrip(""); setBFrom(""); setBTo(""); setBStatus("Confirmed"); }} className="h-9 text-xs font-bold underline">
+                Clear filters
+              </button>
+            )}
+          </div>
+          <BookingsList
+            loading={loading}
+            bookings={shownBookings}
+            ctx={ctx}
+            discountMap={discountMap}
+            departureMap={departureMap}
+            sheetsByRef={sheetsByRef}
+            onSheets={setSheetsFor}
+            onItinerary={(r) => setItineraryFor(leadRowOf(r))}
+            onJourney={(r) => setJourneyFor(leadRowOf(r))}
+            onCancel={(r) => setCancelFor(leadRowOf(r))}
+            onEmailSaved={setBookingEmail}
+          />
+        </>
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-mm-paper">
@@ -754,118 +844,31 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
               <tr><td colSpan={visibleCols.length + 1} className="p-6 text-center text-mm-black/60">Loading…</td></tr>
             ) : displayRows.length === 0 ? (
               <tr><td colSpan={visibleCols.length + 1} className="p-6 text-center text-mm-black/60">No rows.</td></tr>
-            ) : displayRows.map((r, idx) => {
-              const isBookings = table === "bookings";
-              const gid = isBookings && r.group_id ? String(r.group_id) : "";
-              const prev = idx > 0 ? displayRows[idx - 1] : null;
-              const next = idx < displayRows.length - 1 ? displayRows[idx + 1] : null;
-              const prevGid = prev?.group_id ? String(prev.group_id) : "";
-              const nextGid = next?.group_id ? String(next.group_id) : "";
-              const inGroup = !!gid;
-              const isLead = isBookings && String(r.booking_type ?? "").toLowerCase().includes("lead");
-              const isExpanded = inGroup && !!expandedGroups[gid];
-              // Hide non-leader group rows unless their group is expanded
-              if (inGroup && !isLead && !isExpanded) return null;
-              const isFirstInGroup = inGroup && (prevGid !== gid || !isExpanded);
-              const isLastInGroup = inGroup && (nextGid !== gid || !isExpanded);
-              const rowClass = [
-                "border-b border-mm-black/10 hover:bg-mm-paper/50",
-                inGroup ? (isLead ? "bg-mm-pink/10" : "bg-mm-pink/5") : "",
-                isFirstInGroup ? "border-t-[3px] border-t-mm-pink" : "",
-                isLastInGroup ? "border-b-[3px] border-b-mm-pink" : "",
-              ].filter(Boolean).join(" ");
-              // Count rows in this group for the expand button label
-              let groupCount = 0;
-              if (inGroup && isLead) {
-                for (const row of displayRows) {
-                  if (row.group_id && String(row.group_id) === gid) groupCount++;
-                }
-              }
-              return (
-                <tr key={String(r.id)} className={rowClass}>
-                  {visibleCols.map((c, ci) => {
-                    const raw = c.compute ? c.compute(r, ctx) : r[c.key];
-                    let val: unknown = raw;
-                    if (c.lookup === "trip" && raw) val = tripMap[String(raw)] ?? raw;
-                    else if (c.lookup === "departure" && raw) val = departureMap[String(raw)] ?? raw;
-                    else if (c.lookup === "discount" && raw) val = discountMap[String(raw)] ?? raw;
-                    const display = renderCell(val, c);
-                    const showLeadTag = isBookings && inGroup && c.key === "booking_type" && isLead;
-                    const showExpandBtn = isBookings && inGroup && isLead && ci === 0;
-                    return (
-                      <td key={c.key} className="max-w-[240px] truncate px-3 py-2 align-top" title={c.key === "traveler_info" ? undefined : (typeof val === "string" ? val : (display || undefined))}>
-                        {showExpandBtn ? (
-                          <button
-                            onClick={() => setExpandedGroups((s) => ({ ...s, [gid]: !s[gid] }))}
-                            className="mr-2 inline-flex items-center gap-1 rounded-sm border-[1.5px] border-mm-black bg-mm-bone px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] text-mm-black hover:bg-mm-pink hover:text-mm-bone"
-                            aria-expanded={isExpanded}
-                            title={isExpanded ? "Collapse group" : "Expand group"}
-                          >
-                            <span className="inline-block w-2 text-center leading-none">{isExpanded ? "−" : "+"}</span>
-                            <span>{groupCount}</span>
-                          </button>
-                        ) : ci === 0 && inGroup ? (
-                          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-mm-pink align-middle" aria-hidden />
-                        ) : null}
-                        {isBookings && c.key === "booking_ref" && r.booking_ref ? (() => {
-                          const n = sheetsByRef[String(r.booking_ref)]?.length ?? 0;
-                          const label = n ? `${n} booking sheet link${n === 1 ? "" : "s"} attached` : "Attach the booking sheet's Google Drive link";
-                          return (
-                            <button
-                              onClick={() => setSheetsFor(r)}
-                              className={`mr-2 inline-flex items-center gap-0.5 rounded-sm border-[1.5px] border-mm-black px-1 py-0.5 align-middle font-sticker text-[9px] leading-none ${n ? "bg-mm-lime text-mm-black hover:bg-mm-pink hover:text-mm-bone" : "bg-mm-bone text-mm-black/50 hover:bg-mm-pink hover:text-mm-bone"}`}
-                              title={label}
-                              aria-label={label}
-                            >
-                              <Paperclip size={12} className="shrink-0" />
-                              {n > 0 && <span>{n}</span>}
-                            </button>
-                          );
-                        })() : null}
-                        {isBookings && c.key === "booking_ref" && r.booking_ref ? (
-                          <button
-                            onClick={() => setItineraryFor(leadRowOf(r))}
-                            className="mr-2 inline-flex items-center rounded-sm border-[1.5px] border-mm-black bg-mm-bone px-1 py-0.5 align-middle leading-none text-mm-black hover:bg-mm-pink hover:text-mm-bone"
-                            title="Day-by-day itinerary, to copy into the group chat"
-                            aria-label={`Day-by-day itinerary for ${String(r.booking_ref)}`}
-                          >
-                            <CalendarDays size={12} className="shrink-0" />
-                          </button>
-                        ) : null}
-                        {c.key === "stripe_customer_id" && display ? (
-                          <button
-                            onClick={() => { navigator.clipboard.writeText(display); toast.success("Copied customer ID"); }}
-                            className="inline-flex items-center gap-1.5 font-mono text-xs text-mm-black/80 hover:text-mm-pink"
-                            title={`Copy customer ID (${display})`}
-                            aria-label="Copy Stripe customer ID"
-                          >
-                            <span>{display}</span>
-                            <Copy size={14} className="shrink-0" />
-                          </button>
-                        ) : display}
-
-                        {showLeadTag && (
-                          <span className="ml-2 rounded-sm bg-mm-pink px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] text-mm-bone">LEAD</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-2 text-right">
-                    {table === "bookings" && (
-                      <>
-                        <button onClick={() => setJourneyFor(leadRowOf(r))} className="mr-3 font-bold underline">journey</button>
-                        <button onClick={() => setItineraryFor(leadRowOf(r))} className="mr-3 font-bold underline">itinerary</button>
-                      </>
-                    )}
-                    <button onClick={() => setEditing(r)} className="mr-3 underline">edit</button>
-                    <button onClick={() => handleDelete(String(r.id))} className="text-red-600 underline">del</button>
-                  </td>
-                </tr>
-              );
-            })}
+            ) : displayRows.map((r) => (
+              <tr key={String(r.id)} className="border-b border-mm-black/10 hover:bg-mm-paper/50">
+                {visibleCols.map((c) => {
+                  const raw = c.compute ? c.compute(r, ctx) : r[c.key];
+                  let val: unknown = raw;
+                  if (c.lookup === "trip" && raw) val = tripMap[String(raw)] ?? raw;
+                  else if (c.lookup === "departure" && raw) val = departureMap[String(raw)] ?? raw;
+                  else if (c.lookup === "discount" && raw) val = discountMap[String(raw)] ?? raw;
+                  const display = renderCell(val, c);
+                  return (
+                    <td key={c.key} className="max-w-[240px] truncate px-3 py-2 align-top" title={typeof val === "string" ? val : (display || undefined)}>
+                      {display}
+                    </td>
+                  );
+                })}
+                <td className="px-3 py-2 text-right">
+                  <button onClick={() => setEditing(r)} className="mr-3 underline">edit</button>
+                  <button onClick={() => handleDelete(String(r.id))} className="text-red-600 underline">del</button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+      )}
 
 
 
@@ -905,6 +908,10 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
         <BookingJourney lead={journeyFor} allBookings={rows} onClose={() => setJourneyFor(null)} />
       )}
 
+      {cancelFor && (
+        <CancelBookingDialog row={cancelFor} onClose={() => setCancelFor(null)} onDone={() => { setCancelFor(null); reload(true); }} />
+      )}
+
       {klaviyoOpen && (
         <TestKlaviyoDialog onClose={() => setKlaviyoOpen(false)} />
       )}
@@ -921,6 +928,628 @@ function TableEditor({ table, refreshKey }: { table: AdminTable; refreshKey?: nu
           onSaved={() => { setRunDateOpen(false); reload(true); }}
         />
       )}
+    </div>
+  );
+}
+
+/* Bookings (admin brief, 19 Dec 2026): one line per booking, grouped by how close the departure is.
+   The detail columns sit behind "View more details", the money behind "View payment details". */
+function BookingsList({ loading, bookings, ctx, discountMap, departureMap, sheetsByRef, onSheets, onItinerary, onJourney, onCancel, onEmailSaved }: {
+  loading: boolean;
+  bookings: Booking[];
+  ctx: LookupCtx;
+  discountMap: Record<string, string>;
+  departureMap: Record<string, string>;
+  sheetsByRef: Record<string, BookingSheet[]>;
+  onSheets: (r: Row) => void;
+  onItinerary: (r: Row) => void;
+  onJourney: (r: Row) => void;
+  onCancel: (r: Row) => void;
+  onEmailSaved: (b: Booking, email: string) => void;
+}) {
+  const [open, setOpen] = useState<Record<string, "more" | "pay" | undefined>>({});
+  const [closedSections, setClosedSections] = useState<Record<string, boolean>>({});
+  const sections = useMemo(() => sectionBookings(bookings), [bookings]);
+  const today = todayISO();
+
+  if (loading && bookings.length === 0) return <p className="p-6 text-center text-sm text-mm-black/60">Loading…</p>;
+  if (sections.length === 0) return <p className="p-6 text-center text-sm text-mm-black/60">No bookings match these filters.</p>;
+
+  const toggle = (key: string, panel: "more" | "pay") => setOpen((s) => ({ ...s, [key]: s[key] === panel ? undefined : panel }));
+  const th = "border-b border-mm-black/30 px-2 py-2 text-left font-sticker text-[10px] tracking-[0.1em]";
+
+  return (
+    <div>
+      {sections.map((sec) => {
+        const closed = closedSections[sec.phase] ?? !sec.startOpen;
+        const guests = sec.items.reduce((n, b) => n + b.guests, 0);
+        return (
+          <section key={sec.phase} className="border-b-[2px] border-mm-black last:border-b-0">
+            <button
+              onClick={() => setClosedSections((s) => ({ ...s, [sec.phase]: !closed }))}
+              aria-expanded={!closed}
+              className="flex w-full items-center gap-2 bg-mm-black px-3 py-2 text-left text-mm-bone"
+            >
+              {closed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+              <span className="font-sticker text-[11px] tracking-[0.15em]">{sec.label.toUpperCase()}</span>
+              <span className="text-xs text-mm-bone/70">{sec.items.length} booking{sec.items.length === 1 ? "" : "s"} · {guests} guest{guests === 1 ? "" : "s"}</span>
+            </button>
+            {!closed && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-mm-paper">
+                    <tr>
+                      <th className={th}>BOOKING</th>
+                      <th className={th}>TRIP</th>
+                      <th className={th}>DEPARTURE</th>
+                      <th className={th}>BOOKING TYPE</th>
+                      <th className={th}>GUEST EMAIL</th>
+                      <th className={th} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sec.items.map((b) => (
+                      <BookingLine
+                        key={b.key}
+                        b={b}
+                        today={today}
+                        panel={open[b.key]}
+                        ctx={ctx}
+                        discountMap={discountMap}
+                        departureMap={departureMap}
+                        sheets={sheetsByRef[String(b.lead.booking_ref ?? "")] ?? []}
+                        onToggle={(p) => toggle(b.key, p)}
+                        onSheets={onSheets}
+                        onItinerary={onItinerary}
+                        onJourney={onJourney}
+                        onCancel={onCancel}
+                        onEmailSaved={onEmailSaved}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function BookingLine({ b, today, panel, ctx, discountMap, departureMap, sheets, onToggle, onSheets, onItinerary, onJourney, onCancel, onEmailSaved }: {
+  b: Booking;
+  today: string;
+  panel: "more" | "pay" | undefined;
+  ctx: LookupCtx;
+  discountMap: Record<string, string>;
+  departureMap: Record<string, string>;
+  sheets: BookingSheet[];
+  onToggle: (p: "more" | "pay") => void;
+  onSheets: (r: Row) => void;
+  onItinerary: (r: Row) => void;
+  onJourney: (r: Row) => void;
+  onCancel: (r: Row) => void;
+  onEmailSaved: (b: Booking, email: string) => void;
+}) {
+  const r = b.lead;
+  const ref = String(r.booking_ref ?? r.group_id ?? String(r.id ?? "").slice(0, 8).toUpperCase());
+  const days = b.trip?.days ?? 0;
+  const btn = "whitespace-nowrap border-[2px] border-mm-black px-1.5 py-1 font-sticker text-[9px] tracking-[0.06em]";
+  const sheetLabel = sheets.length ? `${sheets.length} booking sheet link${sheets.length === 1 ? "" : "s"} attached` : "Attach the booking sheet's Google Drive link";
+  return (
+    <>
+      <tr className={`border-b border-mm-black/10 align-top hover:bg-mm-paper/50 ${b.cancelled ? "bg-mm-black/5 text-mm-black/60" : ""}`}>
+        <td className="px-2 py-2">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            {r.booking_ref ? (
+              <button
+                onClick={() => onSheets(r)}
+                className={`inline-flex items-center gap-0.5 rounded-sm border-[1.5px] border-mm-black px-1 py-0.5 font-sticker text-[9px] leading-none ${sheets.length ? "bg-mm-lime" : "bg-mm-bone"} text-mm-black hover:bg-mm-pink hover:text-mm-bone`}
+                title={sheetLabel}
+                aria-label={sheetLabel}
+              >
+                <Paperclip size={12} className="shrink-0" />
+                {sheets.length > 0 && <span>{sheets.length}</span>}
+              </button>
+            ) : null}
+            <button
+              onClick={() => onItinerary(r)}
+              className="inline-flex items-center rounded-sm border-[1.5px] border-mm-black bg-mm-bone px-1 py-0.5 leading-none text-mm-black hover:bg-mm-pink hover:text-mm-bone"
+              title="Day-by-day itinerary, to copy into the group chat"
+              aria-label={`Day-by-day itinerary for ${ref}`}
+            >
+              <CalendarDays size={12} className="shrink-0" />
+            </button>
+            <span className="font-bold">{ref}</span>
+            {b.cancelled && <span className="rounded-sm bg-red-600 px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] text-white">CANCELLED</span>}
+          </div>
+        </td>
+        <td className="px-2 py-2">
+          <div>{b.trip?.name ?? "Unknown trip"}</div>
+          {days > 0 && <div className="text-xs text-mm-black/60">{days} days</div>}
+        </td>
+        <td className="whitespace-nowrap px-2 py-2">
+          <div>{b.date ? niceDate(b.date) : "Not set"}</div>
+          {b.date && <div className="text-xs text-mm-black/60">{whenLabel(b.date, days, today)}</div>}
+        </td>
+        <td className="px-2 py-2">
+          <span className="whitespace-nowrap">{String(r.booking_type ?? "")}</span>
+          {b.guests > 1 && <span className="ml-1.5 inline-block whitespace-nowrap rounded-sm bg-mm-pink px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] text-mm-bone">{b.guests} GUESTS</span>}
+        </td>
+        <td className="px-2 py-2"><GuestEmailCell b={b} onSaved={onEmailSaved} /></td>
+        <td className="px-2 py-2">
+          <div className="ml-auto grid w-[244px] grid-cols-2 gap-1">
+            <button onClick={() => onToggle("more")} aria-expanded={panel === "more"} title="View more details" className={`${btn} ${panel === "more" ? "bg-mm-black text-mm-bone" : "bg-mm-bone"}`}>MORE DETAILS</button>
+            <button onClick={() => onToggle("pay")} aria-expanded={panel === "pay"} title="View payment details" className={`${btn} ${panel === "pay" ? "bg-mm-black text-mm-bone" : "bg-mm-bone"}`}>PAYMENT DETAILS</button>
+            <button onClick={() => onJourney(r)} className={`${btn} bg-mm-bone`}>JOURNEY</button>
+            {!b.cancelled && <button onClick={() => onCancel(r)} className={`${btn} bg-mm-pink text-mm-bone hover:bg-mm-black`}>CANCEL BOOKING</button>}
+          </div>
+        </td>
+      </tr>
+      {panel && (
+        <tr className="border-b border-mm-black/10 bg-mm-paper">
+          <td colSpan={6} className="px-3 py-3">
+            {panel === "more" ? <BookingMore b={b} ctx={ctx} departureMap={departureMap} /> : <BookingPayment b={b} discountMap={discountMap} />}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function Facts({ items }: { items: [string, React.ReactNode][] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <dt className="font-sticker text-[9px] tracking-[0.1em] text-mm-black/60">{k.toUpperCase()}</dt>
+          <dd className="text-sm">{v === "" || v == null ? <span className="text-mm-black/40">None</span> : v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function colValue(key: string, r: Row, ctx: LookupCtx): unknown {
+  const c = COLUMNS.bookings.find((x) => x.key === key);
+  return c?.compute ? c.compute(r, ctx) : r[key];
+}
+
+function BookingMore({ b, ctx, departureMap }: { b: Booking; ctx: LookupCtx; departureMap: Record<string, string> }) {
+  const r = b.lead;
+  const members = String(colValue("group_members", r, ctx) ?? "");
+  const purchased = r.created_at ? new Date(String(r.created_at)) : null;
+  return (
+    <Facts items={[
+      ["Lead name", String(r.lead_name ?? "")],
+      ["Travelling", String(colValue("traveller_mode", r, ctx) ?? "")],
+      ["WhatsApp", r.whatsapp_opt_in ? "Yes, keep me posted" : "No"],
+      ["Group size", String(b.guests)],
+      ["Group members", members],
+      ["Purchased", purchased && !isNaN(purchased.getTime()) ? purchased.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""],
+      ["Phone", String(r.lead_phone ?? "")],
+      ["Country", String(r.lead_country ?? "")],
+      ["Age", r.lead_age == null ? "" : String(r.lead_age)],
+      ["Source", String(r.lead_source ?? "")],
+      ["Staff rec", String(r.staff_recommendation ?? "")],
+      ["Departure code", departureMap[String(r.departure_id ?? "")] ?? ""],
+    ]} />
+  );
+}
+
+const BALANCE_STATUS: Record<string, string> = {
+  scheduled: "Scheduled to charge the saved card",
+  charged: "Charged",
+  failed: "Failed",
+  manual: "Guest pays by link",
+  processing: "Charging now",
+  cancelled: "Stopped",
+};
+
+function BookingPayment({ b, discountMap }: { b: Booking; discountMap: Record<string, string> }) {
+  const r = b.lead;
+  const m = bookingMoney(b);
+  const code = r.discount_code_id ? discountMap[String(r.discount_code_id)] ?? "" : "";
+  const st = String(r.balance_status ?? "");
+  const charge = st === "failed"
+    ? `Failed${r.balance_last_error ? `: ${String(r.balance_last_error)}` : ""}`
+    : BALANCE_STATUS[st] ?? (st ? st.charAt(0).toUpperCase() + st.slice(1) : "");
+  const cust = String(r.stripe_customer_id ?? "");
+  const perSpot = b.all.length > 1 ? ` (${b.all.length} spots)` : "";
+  return (
+    <div>
+      <Facts items={[
+        ["Payment type", String(r.payment_type ?? "")],
+        ["Price" + perSpot, m.original > m.price ? <><s className="text-mm-black/50">{money(m.original)}</s> {money(m.price)}</> : money(m.price)],
+        ["Paid", money(m.paid)],
+        ["Still to pay", m.due > 0 ? `${money(m.due)}${r.balance_due_date ? `, due ${niceDate(String(r.balance_due_date))}` : ""}` : "Nothing, paid in full"],
+        ["Balance charge", m.due > 0 || st ? charge : ""],
+        ["Discount code", code ? `${code}${m.discount > 0 ? ` (${money(m.discount)} off)` : ""}` : ""],
+        ["Card on file", r.stripe_payment_method_id ? "Yes" : "No"],
+        ["Stripe customer ID", cust ? (
+          <button
+            onClick={() => { navigator.clipboard.writeText(cust); toast.success("Copied customer ID"); }}
+            className="inline-flex items-center gap-1.5 font-mono text-xs hover:text-mm-pink"
+            title="Copy customer ID"
+            aria-label="Copy Stripe customer ID"
+          >
+            <span>{cust}</span><Copy size={14} className="shrink-0" />
+          </button>
+        ) : ""],
+      ]} />
+      {b.cancelled && <RefundLine row={r} />}
+    </div>
+  );
+}
+
+/** The guest email, editable in place (admin brief, 19 Dec 2026). Saves on every row of the booking. */
+function GuestEmailCell({ b, onSaved }: { b: Booking; onSaved: (b: Booking, email: string) => void }) {
+  const current = String(b.lead.lead_email ?? "");
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(current);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    const email = value.trim().toLowerCase();
+    if (email === current) { setEditing(false); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast.error("That doesn't look like an email address"); return; }
+    setSaving(true);
+    try {
+      const res = await adminApi.setBookingEmail(String(b.lead.id), email);
+      onSaved(b, res.email);
+      toast.success(`Guest email updated${res.rows > 1 ? ` on all ${res.rows} spots` : ""}`);
+      setEditing(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save the email");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <span className="max-w-[170px] truncate" title={current}>{current || <span className="text-mm-black/40">No email</span>}</span>
+        <button onClick={() => { setValue(current); setEditing(true); }} className="shrink-0 text-mm-black/60 hover:text-mm-pink" title="Edit guest email" aria-label={`Edit guest email for ${String(b.lead.booking_ref ?? "this booking")}`}>
+          <Pencil size={13} />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex items-center gap-1.5">
+      <Input
+        type="email"
+        value={value}
+        autoFocus
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }}
+        className="h-8 w-56 rounded-none border-[2px] border-mm-black bg-mm-bone text-sm"
+        aria-label="Guest email"
+      />
+      <Button type="submit" disabled={saving} className="h-8 rounded-none border-[2px] border-mm-black bg-mm-lime px-2 font-sticker text-[9px] text-mm-black hover:bg-mm-lime">{saving ? "SAVING…" : "SAVE"}</Button>
+      <button type="button" onClick={() => setEditing(false)} className="text-xs underline">Cancel</button>
+    </form>
+  );
+}
+
+/* Departures (admin brief, 19 Dec 2026): a calendar. Clicking a departure edits, deletes or re-prices it. */
+function DeparturesTab({ refreshKey }: { refreshKey: number }) {
+  const [runDateOpen, setRunDateOpen] = useState(false);
+  const [bump, setBump] = useState(0);
+  return (
+    <>
+      <DeparturesCalendar
+        refreshKey={refreshKey + bump}
+        toolbar={(
+          <Button onClick={() => setRunDateOpen(true)} className="rounded-none border-[2px] border-mm-black bg-mm-lime text-mm-black hover:bg-mm-lime">
+            + ADD RUN DATE
+          </Button>
+        )}
+      />
+      {runDateOpen && (
+        <AddRunDateDialog onClose={() => setRunDateOpen(false)} onSaved={() => { setRunDateOpen(false); delete tableCache.departures; setBump((n) => n + 1); }} />
+      )}
+    </>
+  );
+}
+
+/* Trips (admin brief, 19 Dec 2026): a square per trip with its header photo. The photo opens the trip's
+   page on the site; EDIT keeps the old row editor for price, active and the rest. */
+function TripsGrid({ refreshKey }: { refreshKey: number }) {
+  const [trips, setTrips] = useState<Row[]>(() => tableCache.trips ?? []);
+  const [loading, setLoading] = useState(() => !tableCache.trips);
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  async function load() {
+    try {
+      const rows = await adminApi.list<Row>("trips", { orderBy: "created_at", ascending: true, limit: 1000 });
+      tableCache.trips = rows;
+      setTrips(rows);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't load the trips");
+    } finally {
+      setLoading(false);
+    }
+  }
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  useEffect(() => { load(); }, [refreshKey]);
+
+  const sorted = [...trips].sort((a, b) => (a.active === b.active ? String(a.name ?? "").localeCompare(String(b.name ?? "")) : a.active ? -1 : 1));
+  return (
+    <div className="border-[2px] border-mm-black bg-mm-bone">
+      <div className="flex flex-wrap items-center gap-2 border-b-[2px] border-mm-black p-3">
+        <span className="text-xs text-mm-black/60">{trips.length} trip{trips.length === 1 ? "" : "s"} · click a photo to open the trip page</span>
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" onClick={() => load()} className="rounded-none border-[2px] border-mm-black">REFRESH</Button>
+          <Button onClick={() => setCreating(true)} className="rounded-none border-[2px] border-mm-black bg-mm-pink text-mm-bone hover:bg-mm-pink">+ NEW</Button>
+        </div>
+      </div>
+      {loading && trips.length === 0 ? (
+        <p className="p-6 text-center text-sm text-mm-black/60">Loading…</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-4">
+          {sorted.map((t) => {
+            const slug = String(t.slug ?? "");
+            const hero = TRIP_HEROES[slug];
+            const href = `${BASE_PATH}/${slug}`;
+            return (
+              <div key={String(t.id)} className={`flex flex-col border-[2px] border-mm-black bg-mm-paper ${t.active ? "" : "opacity-60"}`}>
+                <a href={href} target="_blank" rel="noreferrer" className="group relative block aspect-square overflow-hidden bg-mm-black" title={`Open ${String(t.name ?? slug)} on the site`}>
+                  {hero ? (
+                    <img src={hero} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center font-display text-3xl text-mm-bone">{String(t.code ?? "")}</span>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-mm-black/85 to-transparent p-3 pt-10">
+                    <span className="block font-display text-lg leading-tight text-mm-bone">{String(t.name ?? slug)}</span>
+                    <span className="mt-1 flex items-center gap-1 font-sticker text-[9px] tracking-[0.1em] text-mm-bone/80">
+                      {String(t.code ?? "")} · {Number(t.days) || "?"} DAYS <ExternalLink size={10} />
+                    </span>
+                  </span>
+                  <span className={`absolute left-2 top-2 border-[1.5px] border-mm-black px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] ${t.active ? "bg-mm-lime text-mm-black" : "bg-mm-bone text-mm-black"}`}>
+                    {t.active ? "LIVE" : "HIDDEN"}
+                  </span>
+                </a>
+                <div className="flex items-center justify-between gap-2 p-2 text-xs">
+                  <span>Default price {t.default_price != null ? money(Number(t.default_price)) : "not set"}</span>
+                  <button onClick={() => setEditing(t)} className="font-sticker text-[9px] tracking-[0.1em] underline">EDIT</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {(editing || creating) && (
+        <RowEditor
+          table="trips"
+          row={editing ?? {}}
+          isNew={creating}
+          onClose={() => { setEditing(null); setCreating(false); }}
+          onSaved={() => { setEditing(null); setCreating(false); load(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Discounts and Creators (admin brief, 19 Dec 2026): one panel. Creator revenue on top, a short form for a
+   new code, and every code behind a dropdown. The trip and month JSON fields are gone: every code in use is
+   "All" trips and no code limits months, so new codes are saved that way and old ones keep what they have. */
+function DiscountsCreators({ refreshKey }: { refreshKey: number }) {
+  const [codes, setCodes] = useState<Row[]>(() => tableCache.discount_codes ?? []);
+  const [loading, setLoading] = useState(() => !tableCache.discount_codes);
+  const [codesOpen, setCodesOpen] = useState(false);
+  const [kind, setKind] = useState<"" | "creator" | "discount">("");
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState<{ row: Row | null } | null>(null);
+
+  async function load() {
+    try {
+      const r = await adminApi.list<Row>("discount_codes", { orderBy: "created_at", ascending: false, limit: 2000 });
+      tableCache.discount_codes = r;
+      setCodes(r);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't load the codes");
+    } finally {
+      setLoading(false);
+    }
+  }
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  useEffect(() => { load(); }, [refreshKey]);
+
+  const shown = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return codes.filter((c) => {
+      if (kind === "creator" && !c.is_creator) return false;
+      if (kind === "discount" && c.is_creator) return false;
+      return !s || `${c.code} ${c.creator_name ?? ""}`.toLowerCase().includes(s);
+    });
+  }, [codes, kind, search]);
+  const creators = codes.filter((c) => c.is_creator).length;
+
+  async function remove(r: Row) {
+    if (!confirm(`Delete the code ${String(r.code)}? Bookings that used it keep their discount.`)) return;
+    try {
+      await adminApi.remove("discount_codes", String(r.id));
+      toast.success("Code deleted");
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delete failed");
+    }
+  }
+
+  const th = "border-b border-mm-black/30 px-3 py-2 text-left font-sticker text-[10px] tracking-[0.1em]";
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 border-[2px] border-mm-black bg-mm-bone p-3">
+        <span className="font-sticker text-[11px] tracking-[0.15em]">DISCOUNTS + CREATORS</span>
+        <span className="text-xs text-mm-black/60">{codes.length} codes · {creators} creator · {codes.length - creators} discount</span>
+        <Button onClick={() => setForm({ row: null })} className="ml-auto rounded-none border-[2px] border-mm-black bg-mm-pink text-mm-bone hover:bg-mm-pink">+ NEW CODE</Button>
+      </div>
+
+      <div className="border-[2px] border-mm-black bg-mm-bone">
+        <button onClick={() => setCodesOpen((o) => !o)} aria-expanded={codesOpen} className="flex w-full items-center gap-2 bg-mm-black px-3 py-2 text-left text-mm-bone">
+          {codesOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          <span className="font-sticker text-[11px] tracking-[0.15em]">ALL CODES</span>
+          <span className="text-xs text-mm-bone/70">{codes.length}</span>
+        </button>
+        {codesOpen && (
+          <>
+            <div className="flex flex-wrap items-center gap-2 border-b-[2px] border-mm-black p-3">
+              <Input placeholder="Search code or creator…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 max-w-xs rounded-none border-[2px] border-mm-black bg-mm-paper" />
+              <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Kind of code" className="h-9 border-[2px] border-mm-black bg-mm-paper px-2 text-sm">
+                <option value="">All codes</option>
+                <option value="creator">Creator codes</option>
+                <option value="discount">Discount codes</option>
+              </select>
+              <span className="text-xs text-mm-black/60">{shown.length} shown</span>
+            </div>
+            <div className="max-h-[480px] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-mm-paper">
+                  <tr>
+                    <th className={th}>CODE</th><th className={th}>WHAT IT DOES</th><th className={th}>USED</th><th className={th}>EXPIRES</th><th className={th}>ACTIVE</th><th className={th} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && codes.length === 0 ? (
+                    <tr><td colSpan={6} className="p-6 text-center text-mm-black/60">Loading…</td></tr>
+                  ) : shown.slice(0, 300).map((c) => (
+                    <tr key={String(c.id)} className="border-b border-mm-black/10 hover:bg-mm-paper/50">
+                      <td className="px-3 py-2 font-bold">{String(c.code)}</td>
+                      <td className="px-3 py-2">
+                        {c.is_creator
+                          ? `Creator: ${String(c.creator_name || "unnamed")} (${money(Number(c.commission_7day ?? 0))} per 7-day, ${money(Number(c.commission_12day ?? 0))} per 12+ day)`
+                          : c.discount_type === "percent" ? `${Number(c.discount_amount)}% off${c.stackable ? ", stackable" : ""}` : `${money(Number(c.discount_amount ?? 0))} off${c.stackable ? ", stackable" : ""}`}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">{Number(c.used_count ?? 0)}{c.usage_limit != null ? ` / ${Number(c.usage_limit)}` : ""}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{c.expiry_date ? niceDate(String(c.expiry_date)) : ""}</td>
+                      <td className="px-3 py-2">{c.active ? "Yes" : "No"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        <button onClick={() => setForm({ row: c })} className="mr-3 underline">edit</button>
+                        <button onClick={() => remove(c)} className="text-red-600 underline">del</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {shown.length > 300 && <p className="p-3 text-xs text-mm-black/60">Showing the newest 300. Search to find the rest.</p>}
+            </div>
+          </>
+        )}
+      </div>
+
+      <CreatorRevenue refreshKey={refreshKey} />
+
+      {form && <CodeDialog row={form.row} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
+    </div>
+  );
+}
+
+function CodeDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () => void; onSaved: () => void }) {
+  const isNew = !row;
+  const [f, setF] = useState<CodeForm>(() => (row ? codeFormFrom(row) : EMPTY_CODE));
+  const [saving, setSaving] = useState(false);
+  const set = <K extends keyof CodeForm>(k: K, v: CodeForm[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  async function save() {
+    const { values, problem } = codeValues(f, isNew);
+    if (problem || !values) { toast.error(problem ?? "Check the form"); return; }
+    setSaving(true);
+    try {
+      if (isNew) await adminApi.create("discount_codes", values);
+      else await adminApi.update("discount_codes", String(row!.id), values);
+      toast.success(isNew ? `Code ${String(values.code)} created` : "Code saved");
+      onSaved();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Save failed";
+      toast.error(/duplicate|unique/i.test(msg) ? "That code already exists" : msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const field = "h-9 w-full rounded-none border-[2px] border-mm-black bg-mm-bone text-sm";
+  const label = "font-sticker text-[10px] tracking-[0.1em]";
+  const kinds: { id: CodeKind; title: string; text: string }[] = [
+    { id: "fixed", title: "$ off", text: "Takes a dollar amount off each spot." },
+    { id: "percent", title: "% off", text: "Takes a percentage off the price." },
+    { id: "creator", title: "Creator code", text: "No discount. Tracks the creator's bookings for commission and the prize draw." },
+  ];
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-mm-black/60 p-4">
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="code-title"
+        onSubmit={(e) => { e.preventDefault(); save(); }}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[3px] border-mm-black bg-mm-paper p-5 shadow-mm-lg"
+      >
+        <h2 id="code-title" className="font-display text-2xl">{isNew ? "NEW CODE" : `EDIT ${String(row!.code)}`}</h2>
+        <div className="mt-4 space-y-4">
+          <div className="space-y-1">
+            <Label htmlFor="code-code" className={label}>CODE</Label>
+            <Input id="code-code" value={f.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="e.g. SUMMER50" className={field} autoFocus={isNew} />
+          </div>
+          <div role="radiogroup" aria-label="Kind of code" className="grid gap-2 sm:grid-cols-3">
+            {kinds.map((k) => (
+              <label key={k.id} className={`flex cursor-pointer flex-col gap-1 border-[2px] border-mm-black p-2 text-xs ${f.kind === k.id ? "bg-mm-lime" : "bg-mm-bone"}`}>
+                <span className="flex items-center gap-2 font-bold"><input type="radio" name="kind" checked={f.kind === k.id} onChange={() => set("kind", k.id)} />{k.title}</span>
+                {k.text}
+              </label>
+            ))}
+          </div>
+          {f.kind === "creator" ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-3">
+                <Label htmlFor="code-creator" className={label}>CREATOR NAME</Label>
+                <Input id="code-creator" value={f.creatorName} onChange={(e) => set("creatorName", e.target.value)} className={field} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="code-c7" className={label}>PER 7-DAY ($)</Label>
+                <Input id="code-c7" type="number" min={0} value={f.c7} onChange={(e) => set("c7", e.target.value)} className={field} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="code-c12" className={label}>PER 12+ DAY ($)</Label>
+                <Input id="code-c12" type="number" min={0} value={f.c12} onChange={(e) => set("c12", e.target.value)} className={field} />
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="code-amount" className={label}>{f.kind === "percent" ? "PERCENT OFF" : "DOLLARS OFF"}</Label>
+                <Input id="code-amount" type="number" min={0} step="any" value={f.amount} onChange={(e) => set("amount", e.target.value)} className={field} />
+              </div>
+              <label className="flex items-end gap-2 pb-2 text-sm">
+                <input type="checkbox" checked={f.stackable} onChange={(e) => set("stackable", e.target.checked)} />
+                Stacks with one other code
+              </label>
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="code-limit" className={label}>USAGE LIMIT (OPTIONAL)</Label>
+              <Input id="code-limit" type="number" min={1} value={f.usageLimit} onChange={(e) => set("usageLimit", e.target.value)} className={field} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="code-expiry" className={label}>EXPIRES (OPTIONAL)</Label>
+              <Input id="code-expiry" type="date" value={f.expiry} onChange={(e) => set("expiry", e.target.value)} className={field} />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={f.active} onChange={(e) => set("active", e.target.checked)} />
+            Active (guests can use it now)
+          </label>
+          {isNew && <p className="text-xs text-mm-black/60">Works on every trip and every departure month.</p>}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-none border-[2px] border-mm-black">CANCEL</Button>
+          <Button type="submit" disabled={saving} className="rounded-none border-[2px] border-mm-black bg-mm-pink text-mm-bone hover:bg-mm-pink">{saving ? "SAVING…" : isNew ? "CREATE CODE" : "SAVE"}</Button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -1861,9 +2490,9 @@ function CreatorRevenue({ refreshKey }: { refreshKey: number }) {
     setError(null);
     Promise.all([
       adminApi.list("bookings", { limit: 2000 }),
-      adminApi.list("discount_codes", { limit: 500 }),
+      adminApi.list("discount_codes", { limit: 2000 }),
       adminApi.list("trips", { limit: 100 }),
-      adminApi.list("departures", { limit: 1000 }),
+      adminApi.list("departures", { limit: 2000 }),
     ])
       .then(([b, c, t, d]) => { if (!cancelled) { setBookings(b); setCodes(c); setTrips(t); setDepartures(d); } })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load data"); });
@@ -1953,13 +2582,13 @@ function CreatorRevenue({ refreshKey }: { refreshKey: number }) {
   return (
     <div>
       <div className="mb-4">
-        <h2 className="font-display text-2xl">CREATOR CODES — BOOKINGS & COMMISSION</h2>
+        <h2 className="font-display text-2xl">CREATOR CODES: BOOKINGS & COMMISSION</h2>
         <p className="mt-1 text-sm text-mm-black/70">
-          Tracking-only codes ($0 discount) — the guest pays full price and gets 2 free hostel nights plus a
+          Tracking-only codes ($0 discount): the guest pays full price and gets 2 free hostel nights plus a
           prize-draw entry. Commission: trips over 10 days pay rate12, 10 days or under pay rate7 (rates editable
-          per code in the Discounts tab). <strong>Confirmed</strong> = trip locked in: fully paid + departure
+          per code under ALL CODES above). <strong>Confirmed</strong> = trip locked in: fully paid + departure
           confirmed + past the 30-day cancellation window. <strong>Pending</strong> = everything else that isn't
-          cancelled — even paid-in-full bookings stay pending until the trip can no longer be cancelled.
+          cancelled; even paid-in-full bookings stay pending until the trip can no longer be cancelled.
         </p>
         <p className="mt-2 inline-block border-[2px] border-mm-black bg-mm-lime px-3 py-1 font-sticker text-[11px] tracking-[0.15em]">
           🎟️ PRIZE DRAW ENTRIES: {board.entries7 + board.entries12} ({board.entries7} × 7-DAY, {board.entries12} × 12+ DAY)

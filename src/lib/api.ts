@@ -29,6 +29,8 @@ export async function fetchTrip(slug: string, squadCode?: string): Promise<Trip>
 
   // Apply local pricing calendar so prices don't depend on Airtable's Pricing table.
   trip.departures = trip.departures.map((d) => {
+    // A price admin set on this one departure wins over the month calendar.
+    if (d.customPrice) return d;
     const local = getLocalPrice(slug, d.date);
     if (!local) return d;
     return { ...d, price: local.price, strikethrough: local.strikethrough ?? d.strikethrough };

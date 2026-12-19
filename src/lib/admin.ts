@@ -78,6 +78,7 @@ export type AdminTable = "trips" | "departures" | "pricing_calendar" | "discount
 export type { RefundChoice };
 export type CancelQuote = { departureDate: string | null; quote: RefundQuote | null; blocked: string | null };
 export type RefundResult = { status: "sent" | "failed" | "busy"; cents: number; error: string | null };
+export type CancelEmails = { guest: boolean; ops: boolean };
 /** The guest's day-by-day: the version they bought, undated (the page dates it from departure_date). */
 export type BookingItinerary = { trip_name: string | null; departure_date: string | null; itinerary: TripItinerary | null };
 export type BookingRefund = { choice: RefundChoice; amount_cents: number; refunded_cents: number; status: "none" | "waiting" | "sending" | "sent" | "failed"; last_error: string | null };
@@ -99,9 +100,21 @@ export const adminApi = {
     }
     return call<CancelQuote>({ table: "bookings", op: "cancel-quote", id });
   },
-  /** Cancels every row of the booking: stops any remaining charge, frees the spots, and sends the refund if one was chosen. No email. */
-  cancelBooking: (id: string, refund: RefundChoice = "none", expectedCents = 0) =>
-    call<{ ok: true; spots?: number; trip?: string; refund?: RefundResult }>({ table: "bookings", op: "cancel-booking", id, refund, expected_cents: expectedCents }),
+  /** Cancels every row of the booking: stops any remaining charge, frees the spots, and sends the refund if one was chosen.
+   *  Then emails the guest (unless emailGuest is false) and Reden + Adel to cancel it in Cloudbeds and Rezdy (19 Dec 2026). */
+  cancelBooking: (id: string, refund: RefundChoice = "none", expectedCents = 0, emailGuest = true) =>
+    call<{ ok: true; spots?: number; trip?: string; refund?: RefundResult; emails?: CancelEmails }>({ table: "bookings", op: "cancel-booking", id, refund, expected_cents: expectedCents, email_guest: emailGuest }),
+  /** Change the guest's email on every row of the booking (19 Dec 2026). */
+  setBookingEmail: (id: string, email: string) =>
+    call<{ ok: true; email: string; rows: number }>({ table: "bookings", op: "booking-email", id, email }),
+  /** The email as it was sent: saved since 19 Dec 2026, older ones from Resend while it keeps them. */
+  emailBody: async (id: string): Promise<{ html: string | null; source: "saved" | "resend" | null }> => {
+    if (isAdminPreview()) {
+      const { previewEmailBody } = await import("@/lib/adminPreviewData");
+      return previewEmailBody(id);
+    }
+    return call<{ html: string | null; source: "saved" | "resend" | null }>({ table: "email_send_log", op: "email-get", id });
+  },
   /** The refund on a cancelled booking, if there is one. */
   refundFor: async (id: string): Promise<BookingRefund | null> => {
     if (isAdminPreview()) return null;

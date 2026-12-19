@@ -4,6 +4,8 @@
 //   Cancelling (table "bookings"): "cancel-quote" | "cancel-booking" | "refund-get" | "refund-retry"
 //   Booking sheets (table "bookings"): "sheets-list" | "sheet-link-save" | "sheet-delete"
 //   Day-by-day (table "bookings"): "itinerary"
+//   Guest email (table "bookings"): "booking-email"
+//   What was sent (table "email_send_log"): "email-get"
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { verifyAdminToken, adminAuthHeaderToken } from "../_shared/admin-auth.ts";
@@ -15,6 +17,8 @@ import { closeTrip, tripRefFromSession } from "../_shared/trip-builder-book.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
 import { driveLink, driveLinkKind, driveLinkProblem } from "../_shared/booking-sheets.ts";
 import { pickItinerary, type TripItinerary } from "../_shared/itinerary-days.ts";
+import { cancelEmails, type CancelRefund } from "../_shared/booking-cancel-emails.ts";
+import { sendEmail } from "../_shared/email.ts";
 
 const TABLES = new Set([
   "trips",
@@ -25,6 +29,9 @@ const TABLES = new Set([
   "email_send_log",
 ]);
 const READ_ONLY_TABLES = new Set(["bookings", "email_send_log"]);
+// The email log lists without the email itself; "email-get" fetches one when it's opened.
+const EMAIL_LOG_COLS = "id,created_at,template_name,recipient_email,cc,subject,status,provider_message_id,error_message,metadata";
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 
 Deno.serve(async (req) => {
@@ -46,7 +53,7 @@ Deno.serve(async (req) => {
       const { orderBy = "created_at", ascending = false, limit = 500 } = body;
       const { data, error } = await sb
         .from(table)
-        .select("*")
+        .select(table === "email_send_log" ? EMAIL_LOG_COLS : "*")
         .order(orderBy, { ascending: !!ascending })
         .limit(Math.min(2000, Number(limit) || 500));
       if (error) return jr({ error: error.message }, 400);
@@ -77,6 +84,12 @@ Deno.serve(async (req) => {
       if (READ_ONLY_TABLES.has(table)) return jr({ error: `${table} is read-only` }, 400);
       const { id } = body;
       if (!id) return jr({ error: "id required" }, 400);
+      // A departure with bookings stays: deleting it would orphan the guests (19 Dec 2026).
+      if (table === "departures") {
+        const { count, error: cErr } = await sb.from("bookings").select("id", { count: "exact", head: true }).eq("departure_id", id);
+        if (cErr) return jr({ error: cErr.message }, 400);
+        if (count) return jr({ error: `This departure has ${count} booking${count === 1 ? "" : "s"}, so it can't be deleted. Turn off Bookable to close it instead.` }, 409);
+      }
       const { error } = await sb.from(table).delete().eq("id", id);
       if (error) return jr({ error: error.message }, 400);
       return jr({ ok: true });
@@ -97,6 +110,8 @@ Deno.serve(async (req) => {
       const { id } = body;
       const choice = String(body.refund ?? "none") as RefundChoice;
       if (!["none", "policy", "full"].includes(choice)) return jr({ error: "Unknown refund choice" }, 400);
+      // The guest is emailed unless admin unticks it; Reden and Adel always are (19 Dec 2026).
+      const emailGuest = body.email_guest !== false;
       const found = await readForCancel(sb, id);
       if ("error" in found) return jr({ error: found.error }, found.code);
       const row = found.row;
@@ -127,7 +142,8 @@ Deno.serve(async (req) => {
         }
         const sent = await sendRefund(stripeClient()!, sb, rec as unknown as RefundRecord);
         await triggerCommissionPush(sb);
-        return jr({ ok: true, spots: done.length, refund: sent });
+        const emails = await sendCancelEmails(sb, id, { status: sent.status, cents: sent.cents }, emailGuest);
+        return jr({ ok: true, spots: done.length, refund: sent, emails });
       }
 
       // A trip builder booking is one part of a whole trip. Closing it closes the trip, or its later payments would carry on.
@@ -136,7 +152,8 @@ Deno.serve(async (req) => {
         if (trip) {
           await closeTrip(sb, trip);
           await triggerCommissionPush(sb);
-          return jr({ ok: true, trip: tripRef });
+          const emails = await sendCancelEmails(sb, id, null, emailGuest);
+          return jr({ ok: true, trip: tripRef, emails });
         }
       }
       const match = sb.from("bookings").update(cancelBookingValues(row.balance_status));
@@ -148,7 +165,8 @@ Deno.serve(async (req) => {
         if (noteErr) console.warn("no-refund note not saved:", noteErr.message);
       }
       await triggerCommissionPush(sb);
-      return jr({ ok: true, spots: done?.length ?? 0 });
+      const emails = done?.length ? await sendCancelEmails(sb, id, null, emailGuest) : { guest: false, ops: false };
+      return jr({ ok: true, spots: done?.length ?? 0, emails });
     }
 
     // The refund on a cancelled booking, and another try if Stripe said no.
@@ -165,6 +183,44 @@ Deno.serve(async (req) => {
       const stripe = stripeClient();
       if (!stripe) return jr({ error: "Stripe isn't set up" }, 503);
       return jr({ ok: true, refund: await sendRefund(stripe, sb, rec as unknown as RefundRecord) });
+    }
+
+    // Change the guest's email (19 Dec 2026). Every row of the booking moves together, so a group's
+    // members keep pointing at their lead, and the guest app picks the trip up under the new address.
+    if (op === "booking-email") {
+      if (table !== "bookings") return jr({ error: "Only bookings have a guest email" }, 400);
+      const email = String(body.email ?? "").trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) return jr({ error: "That doesn't look like an email address" }, 400);
+      if (!body.id) return jr({ error: "id required" }, 400);
+      const { data: b, error: bErr } = await sb.from("bookings").select("id,booking_ref").eq("id", body.id).maybeSingle();
+      if (bErr) return jr({ error: bErr.message }, 400);
+      if (!b) return jr({ error: "Booking not found" }, 404);
+      const upd = sb.from("bookings").update({ lead_email: email });
+      const { data: done, error } = await (b.booking_ref ? upd.eq("booking_ref", b.booking_ref) : upd.eq("id", b.id)).select("id");
+      if (error) return jr({ error: error.message }, 400);
+      return jr({ ok: true, email, rows: done?.length ?? 0 });
+    }
+
+    // What an email actually said (19 Dec 2026). Saved with the log since 19 Dec; older ones
+    // come from Resend while it still keeps them.
+    if (op === "email-get") {
+      if (table !== "email_send_log") return jr({ error: "Only emails can be opened" }, 400);
+      if (!body.id) return jr({ error: "id required" }, 400);
+      const { data: row, error } = await sb.from("email_send_log").select("html,provider_message_id").eq("id", body.id).maybeSingle();
+      if (error) return jr({ error: error.message }, 400);
+      if (!row) return jr({ error: "Email not found" }, 404);
+      if (row.html) return jr({ html: row.html, source: "saved" });
+      const key = Deno.env.get("RESEND_API_KEY");
+      if (row.provider_message_id && key) {
+        try {
+          const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(row.provider_message_id)}`, { headers: { Authorization: `Bearer ${key}` } });
+          if (res.ok) {
+            const j = await res.json().catch(() => null) as { html?: string | null } | null;
+            if (j?.html) return jr({ html: j.html, source: "resend" });
+          }
+        } catch { /* fall through */ }
+      }
+      return jr({ html: null, source: null });
     }
 
     // The guest's day-by-day on the booking (Reden, 6 Dec 2026): the same version and days as the team's new-booking
@@ -238,6 +294,30 @@ Deno.serve(async (req) => {
     return jr({ error: e instanceof Error ? e.message : "error" }, 500);
   }
 });
+
+/** Tell the guest, and Reden + Adel. Best effort: the booking is already cancelled, so a failed email never undoes it. */
+async function sendCancelEmails(sb: SupabaseClient, id: string, refund: CancelRefund, emailGuest: boolean): Promise<{ guest: boolean; ops: boolean }> {
+  try {
+    const { data } = await sb.from("bookings")
+      .select("booking_ref,lead_name,lead_email,group_size,trips(name),departures(departure_date)")
+      .eq("id", id).maybeSingle();
+    if (!data) return { guest: false, ops: false };
+    const b = data as unknown as { booking_ref: string | null; lead_name: string | null; lead_email: string | null; group_size: number | null; trips: { name: string | null } | null; departures: { departure_date: string | null } | null };
+    const mails = cancelEmails({
+      bookingRef: b.booking_ref ?? id.slice(0, 8).toUpperCase(),
+      leadName: b.lead_name ?? "",
+      leadEmail: b.lead_email,
+      spots: Number(b.group_size) || 1,
+      tripName: b.trips?.name ?? "your ALL IN trip",
+      departureDate: b.departures?.departure_date ?? null,
+    }, refund, emailGuest);
+    for (const m of mails) await sendEmail(m);
+    return { guest: mails.some((m) => m.templateName === "booking_cancelled"), ops: true };
+  } catch (e) {
+    console.error("cancel emails failed", e instanceof Error ? e.message : e);
+    return { guest: false, ops: false };
+  }
+}
 
 function stripeClient(): Stripe | null {
   const key = Deno.env.get("STRIPE_SECRET_KEY");

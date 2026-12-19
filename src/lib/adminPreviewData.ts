@@ -279,3 +279,19 @@ export function previewItinerary(id: string): BookingItinerary {
     },
   };
 }
+
+/** /adminpreview: opening a demo email. The first booking confirmation shows a made-up copy; the rest show the "not saved" state. */
+export function previewEmailBody(id: string): { html: string | null; source: "saved" | "resend" | null } {
+  const row = email_send_log.find((e) => e.id === id) as Record<string, unknown> | undefined;
+  if (!row || row.status !== "sent" || !String(row.template_name ?? "").startsWith("booking_confirm")) return { html: null, source: null };
+  const subject = String(row.subject ?? "");
+  return {
+    source: "saved",
+    html: `<!doctype html><html><body style="margin:0;background:#f5f1e8;font-family:Arial,sans-serif;color:#0a0a0a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#fff;border:2px solid #0a0a0a">
+<tr><td style="padding:24px"><h1 style="margin:0 0 12px 0;font-size:26px;text-transform:uppercase">${subject.replace(/[<>&]/g, "")}</h1>
+<p style="margin:0 0 12px 0">Hey there,</p><p style="margin:0">DEMO EMAIL. In /admin this shows the real email exactly as it was sent.</p></td></tr>
+</table></td></tr></table></body></html>`,
+  };
+}

@@ -9,7 +9,10 @@
 // Plan: docs/journeys/PLAN.md.
 import { useState } from "react";
 import { Eye, X } from "lucide-react";
-import { journeyEmails, type GuestEmailData, type RenderedEmail } from "@/components/admin/journey-emails";
+import {
+  journeyEmails, squadJourneyEmails, squadRewardMoney, SQUAD_TIER_FREE, SQUAD_TIER_HALF,
+  type GuestEmailData, type RenderedEmail, type SquadLeaderDemo,
+} from "@/components/admin/journey-emails";
 
 type Status = "live" | "planned" | "decision";
 type Message = {
@@ -22,7 +25,7 @@ type Message = {
 };
 type Step = { when: string; title: string; condition?: string; messages: Message[] };
 
-export const OPS_RECIPIENTS = "Ops list (Reden, Adel, Hayley) + trip GMs";
+export const OPS_RECIPIENTS = "Ops list (Reden, Adel, Hayley, Cai, Lexie, Ewan) + trip GMs";
 export const TEAM_RECIPIENTS = "reception@ + trip GMs (+ Vietnam travel desks)";
 
 const sample = (crew: boolean): GuestEmailData => ({
@@ -101,6 +104,91 @@ function steps(crew: boolean): Step[] {
       title: "Day-by-day messages",
       condition: "Built in Klaviyo off the departure date. WhatsApp only to guests who ticked the box at checkout.",
       messages: [{ label: "Klaviyo / WhatsApp flows", to: "Guest", status: "live", note: "Owned by Mich in Klaviyo, so no preview here." }],
+    },
+  ];
+}
+
+// Route 3 (19 Dec 2026): a squad leader as their squad fills up. Everything here is what the squad
+// functions do today (squad-register, squad-dashboard, stripe-webhook, _shared/squad-reward.ts).
+export const SQUAD_SAMPLE: SquadLeaderDemo = {
+  first: "Jess", name: "Jess Rivera", email: "jess@example.com", code: "48213",
+  tripName: "ALL IN Vietnam", ref: "ALLIN-VIE-0057", chargeDate: "21 Oct 2026", spotPrice: 850, paid: 99,
+};
+const LEADER = "Squad leader";
+const DASHBOARD = "Squad leader (on their dashboard)";
+/** OPS_NOTIFY_EMAILS in _shared/email.ts, which squad-reward.ts notifyOps sends to. */
+const SQUAD_OPS = "Ops list (Reden, Adel, Hayley, Cai, Lexie, Ewan)";
+
+export function squadSteps(s: SquadLeaderDemo = SQUAD_SAMPLE): Step[] {
+  const r = squadRewardMoney(s);
+  const $ = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const toHalf = SQUAD_TIER_HALF - 1;
+  return [
+    {
+      when: "Sign up",
+      title: "Becomes a squad leader",
+      condition: "Signs up at /squad-leader/register and gets a 5-digit squad code straight away. Student squads wait for Hayley's approval first and work towards 2 free spots at 10 mates, handled by hand.",
+      messages: [
+        { label: "Your squad is live (code + dashboard link)", to: LEADER, status: "live", render: () => squadJourneyEmails.created(s) },
+        { label: "Password locked in", to: LEADER, status: "live", note: "Only if they set a dashboard password. After that they log in with squad code + password.", render: () => squadJourneyEmails.passwordSet(s) },
+      ],
+    },
+    {
+      when: "Any time",
+      title: "Shares the code from their dashboard",
+      condition: `Dashboard: the squad code with COPY and SHARE, ${SQUAD_TIER_FREE} empty mate slots, and a progress bar with 50% OFF and FREE TRIP markers.`,
+      messages: [
+        { label: `Dashboard: "${SQUAD_TIER_HALF} more mates to unlock 50% off"`, to: DASHBOARD, status: "live", note: "Mates type the code at checkout. It doesn't change their price: it credits the leader." },
+      ],
+    },
+    {
+      when: "Any time",
+      title: "Books their own trip",
+      condition: "Same booking emails as Route 1 or 2. Rewards come off the booking made with the email they signed up with. Their own spot never counts as a mate.",
+      messages: [
+        { label: "Route 1 or Route 2 booking emails", to: LEADER, status: "live", note: "See the lanes on the left. A reward they've already unlocked comes off this booking straight away." },
+      ],
+    },
+    {
+      when: "Each time a mate books",
+      title: "Squad just grew",
+      condition: "Counts every traveller on a booking made with the code. Cancelled spots stop counting. The mate gets the normal Route 1 or 2 emails, and the team's booking alert shows the squad code.",
+      messages: [
+        { label: `Squad just grew: 1/${SQUAD_TIER_FREE}`, to: LEADER, status: "live", note: "Sent for every mate booking, including the ones that unlock a reward.", render: () => squadJourneyEmails.memberJoined(s, 1, "Alex Morgan") },
+        { label: `Dashboard: the mate fills a slot, "${toHalf} more mates to unlock 50% off"`, to: DASHBOARD, status: "live" },
+      ],
+    },
+    {
+      when: `${SQUAD_TIER_HALF} mates booked`,
+      title: "50% off unlocked",
+      condition: `Worth half their own spot (${$(r.step)} on this ${$(s.spotPrice)} trip). It comes off their unpaid balance first; anything left is a refund to their card that waits for Approve in Squad admin. Once applied it's never taken back, even if a mate cancels later.`,
+      messages: [
+        { label: "50% off unlocked", to: LEADER, status: "live", render: () => squadJourneyEmails.milestone(s, "half") },
+        { label: `Squad reward: 50% off is on your booking (${$(r.halfCut)} off the balance)`, to: LEADER, status: "live", render: () => squadJourneyEmails.reward(s, "half-balance") },
+        { label: "Squad reward ops note", to: SQUAD_OPS, status: "live", render: () => squadJourneyEmails.ops(s, "half-applied") },
+        { label: "Not booked yet: reward waits", to: SQUAD_OPS, status: "live", note: "It applies by itself when they book with their sign-up email. Their dashboard says to book with that email.", render: () => squadJourneyEmails.ops(s, "waiting") },
+        { label: `Dashboard: "50% off locked in. ${SQUAD_TIER_FREE - SQUAD_TIER_HALF} more mates and your trip is FREE" + YOUR REWARD box`, to: DASHBOARD, status: "live" },
+      ],
+    },
+    {
+      when: `${SQUAD_TIER_FREE} mates booked`,
+      title: "Free trip unlocked",
+      condition: `The other half (${$(r.step)}). Here ${$(r.freeCut)} clears the rest of the balance and ${$(r.freeRefund)} has to go back to the card, so it waits for Approve.`,
+      messages: [
+        { label: "Free trip unlocked", to: LEADER, status: "live", render: () => squadJourneyEmails.milestone(s, "free") },
+        { label: "Squad reward: your trip is on us (balance cleared, refund after the team's check)", to: LEADER, status: "live", render: () => squadJourneyEmails.reward(s, "free-balance-refund-pending") },
+        { label: "Squad reward ops note (approve refund)", to: SQUAD_OPS, status: "live", render: () => squadJourneyEmails.ops(s, "free-approval") },
+        { label: `Dashboard: "Trip unlocked. You're going for FREE"`, to: DASHBOARD, status: "live" },
+      ],
+    },
+    {
+      when: "After Approve in Squad admin",
+      title: "Refund sent",
+      condition: "Squad leaders tab, Approve on the reward. The refund goes back to the card they paid with.",
+      messages: [
+        { label: "Your squad reward refund is on its way", to: LEADER, status: "live", render: () => squadJourneyEmails.reward(s, "free-refund-sent") },
+        { label: "Squad reward ops note (refunded)", to: SQUAD_OPS, status: "live", render: () => squadJourneyEmails.ops(s, "free-refunded") },
+      ],
     },
   ];
 }
@@ -209,7 +297,8 @@ export function GuestJourneys() {
           Everything that happens after someone books, for each traveller type. "View email" opens the real email
           from the live templates, filled with a sample guest (Sam, Vietnam 14 days, departing 28 Oct). Every
           departure runs: there's no minimum number of travellers. To see one guest's journey, open Bookings and
-          click "journey" on their row.
+          click "journey" on their row. Route 3 follows a sample squad leader (Jess, code 48213) whose own Vietnam
+          trip was booked with a $99 deposit.
         </p>
         <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-mm-black/70">
           {(Object.keys(STATUS) as Status[]).map((s) => (
@@ -222,9 +311,15 @@ export function GuestJourneys() {
         {error && <p className="mt-2 text-sm text-mm-pink">Couldn't build that preview: {error}</p>}
       </div>
 
-      <div className="mt-6 flex flex-col gap-8 lg:flex-row">
+      <div className="mt-6 grid gap-8 lg:grid-cols-3">
         <Lane title="ROUTE 1 · INDEPENDENT" sub="Travelling alone. One spot. Always runs." steps={steps(false)} onOpen={open} />
         <Lane title="ROUTE 2 · WITH A CREW" sub="Booked to travel with a group. Runs whatever the numbers; under 5 gets a heads-up." steps={steps(true)} onOpen={open} />
+        <Lane
+          title="ROUTE 3 · SQUAD LEADER"
+          sub={`Rallies mates with a squad code: 50% off at ${SQUAD_TIER_HALF} mates, free trip at ${SQUAD_TIER_FREE}.`}
+          steps={squadSteps()}
+          onOpen={open}
+        />
       </div>
       {modal}
     </div>

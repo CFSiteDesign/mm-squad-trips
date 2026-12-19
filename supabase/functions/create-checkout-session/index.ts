@@ -208,7 +208,9 @@ Deno.serve(async (req) => {
       .eq("month", month)
       .eq("active", true)
       .maybeSingle();
-    const pricePerSpot = pm ? Number(pm.price) : Number(trip.default_price);
+    // A price set on this one departure (admin calendar, 19 Dec 2026) beats the month price.
+    const depPrice = dep?.price != null ? Number(dep.price) : NaN;
+    const pricePerSpot = depPrice > 0 ? depPrice : pm ? Number(pm.price) : Number(trip.default_price);
     const strikethrough = pm?.strikethrough ?? trip.default_strikethrough ?? null;
     const originalPrice = pricePerSpot * groupSize;
     const subtotal = originalPrice;

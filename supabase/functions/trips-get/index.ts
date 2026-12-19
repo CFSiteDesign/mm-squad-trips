@@ -98,7 +98,9 @@ Deno.serve(async (req) => {
         bookable: d.bookable === true && (capLeft === null || capLeft > 0),
         isPrivate: d.visibility === "private",
         forceBookable: d.force_bookable === true,
-        price: pm?.price ?? Number(trip.default_price),
+        // A price set on this one departure (admin calendar, 19 Dec 2026) beats the month price.
+        price: Number(d.price) > 0 ? Number(d.price) : pm?.price ?? Number(trip.default_price),
+        customPrice: Number(d.price) > 0,
         strikethrough: pm?.strikethrough ?? trip.default_strikethrough ?? null,
       };
     });

@@ -26,6 +26,8 @@ export interface Departure {
   isPrivate?: boolean;
   /** Admin-added run date: bookable regardless of the normal cut-off. */
   forceBookable?: boolean;
+  /** Admin set a price on this one departure: it beats the month price (19 Dec 2026). */
+  customPrice?: boolean;
 }
 
 export interface Trip {

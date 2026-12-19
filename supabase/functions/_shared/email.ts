@@ -68,21 +68,29 @@ async function logEmailSend(row: {
   provider_message_id: string | null;
   error_message: string | null;
   metadata: Record<string, unknown> | null;
+  /** The email as sent, so admin can open it (19 Dec 2026). */
+  html?: string | null;
 }): Promise<void> {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return;
+  const post = (body: unknown) => fetch(`${url}/rest/v1/email_send_log`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(body),
+  });
   try {
-    await fetch(`${url}/rest/v1/email_send_log`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify(row),
-    });
+    const res = await post(row);
+    // Before the html column exists the insert is refused: keep the log line, drop the copy.
+    if (!res.ok && row.html != null) {
+      const { html: _drop, ...rest } = row;
+      await post(rest);
+    }
   } catch (e) {
     console.warn("email log insert failed", e instanceof Error ? e.message : e);
   }
@@ -101,7 +109,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
     await logEmailSend({
       template_name: tpl, recipient_email: recipientLog, cc: ccLog, subject,
       status: "skipped", provider_message_id: null,
-      error_message: "RESEND_API_KEY not set", metadata: metadata ?? null,
+      error_message: "RESEND_API_KEY not set", metadata: metadata ?? null, html,
     });
     return;
   }
@@ -128,7 +136,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
         template_name: tpl, recipient_email: recipientLog, cc: ccLog, subject,
         status: "failed", provider_message_id: null,
         error_message: `HTTP ${res.status}: ${body.slice(0, 500)}`,
-        metadata: metadata ?? null,
+        metadata: metadata ?? null, html,
       });
       return;
     }
@@ -140,7 +148,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
     await logEmailSend({
       template_name: tpl, recipient_email: recipientLog, cc: ccLog, subject,
       status: "sent", provider_message_id: providerId,
-      error_message: null, metadata: metadata ?? null,
+      error_message: null, metadata: metadata ?? null, html,
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -148,7 +156,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
     await logEmailSend({
       template_name: tpl, recipient_email: recipientLog, cc: ccLog, subject,
       status: "failed", provider_message_id: null,
-      error_message: msg, metadata: metadata ?? null,
+      error_message: msg, metadata: metadata ?? null, html,
     });
   }
 }
@@ -859,6 +867,74 @@ export function departureCancelledEmail(v: {
     subject: `Your ${v.tripName} departure didn't reach its minimum — you've been refunded`,
     html: shell("Trip cancelled — refund issued", inner),
   };
+}
+
+// Admin cancelled a booking (19 Dec 2026): the guest hears it from us, and Reden and Adel
+// cancel it in Cloudbeds and Rezdy.
+export const CANCEL_OPS_EMAILS = ["reden@madmonkeyhostels.com", "adel@madmonkeyhostels.com"];
+
+export function bookingCancelledEmail(v: {
+  firstName: string;
+  tripName: string;
+  departureDate: string;
+  bookingRef: string;
+  /** "" when there's no refund. */
+  refund: string;
+  refundSent: boolean;
+}): { subject: string; html: string } {
+  const e = (s: string) => escapeHtml(s);
+  const p = (t: string) => `<p style="margin:0 0 12px 0">${t}</p>`;
+  const when = v.departureDate ? `, departing <strong>${e(v.departureDate)}</strong>` : "";
+  const parts = [
+    p(`Hey ${e(v.firstName)},`),
+    p(`Your booking <strong>${e(v.bookingRef)}</strong> for <strong>${e(v.tripName)}</strong>${when}, has been cancelled.`),
+  ];
+  if (v.refund) {
+    parts.push(p(v.refundSent
+      ? `We've refunded <strong>${e(v.refund)}</strong> to the card you paid with. It usually shows within 5 to 10 working days.`
+      : `Your refund of <strong>${e(v.refund)}</strong> is being processed and goes back to the card you paid with.`));
+  }
+  parts.push(`<p style="margin:0;font-size:14px;line-height:1.5">Any questions, reply here or email <a href="mailto:cs@madmonkeyhostels.com" style="color:#0a0a0a">cs@madmonkeyhostels.com</a>.</p>`);
+  const inner = `<tr><td style="padding:16px 24px 8px 24px">
+<h1 style="margin:0;font-size:28px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em">BOOKING CANCELLED</h1>
+</td></tr>
+<tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
+${parts.join("\n")}
+</td></tr>`;
+  return { subject: `Your ${v.tripName} booking ${v.bookingRef} is cancelled`, html: shell("Booking cancelled", inner) };
+}
+
+/** To Reden and Adel: cancel this booking in Cloudbeds and Rezdy. No admin link (19 Dec 2026). */
+export function bookingCancelOpsEmail(v: {
+  bookingRef: string;
+  guest: string;
+  guestEmail: string;
+  tripName: string;
+  departureDate: string;
+  spots: number;
+  refund: string;
+  guestEmailed: boolean;
+}): { subject: string; html: string } {
+  const e = (s: string) => escapeHtml(s);
+  const row = (k: string, val: string) =>
+    `<tr><td style="padding:6px 12px 6px 0;font-weight:700;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:6px 0">${val}</td></tr>`;
+  const inner = `<tr><td style="padding:16px 24px 8px 24px">
+<h1 style="margin:0;font-size:22px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em">Cancel in Cloudbeds + Rezdy</h1>
+</td></tr>
+<tr><td style="padding:0 24px 16px 24px;font-size:15px;line-height:1.5">
+<p style="margin:0 0 12px 0">This ALL IN booking was cancelled in admin. Please cancel it in <strong>Cloudbeds</strong> and <strong>Rezdy</strong>.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.4">
+${row("Booking", e(v.bookingRef))}
+${row("Guest", e(v.guest))}
+${row("Email", e(v.guestEmail || "none on file"))}
+${row("Trip", e(v.tripName))}
+${row("Departure", e(v.departureDate || "not set"))}
+${row("Spots", String(v.spots))}
+${row("Refund", e(v.refund || "No refund"))}
+${row("Guest told", v.guestEmailed ? "Yes, cancellation email sent" : "No")}
+</table>
+</td></tr>`;
+  return { subject: `Cancel in Cloudbeds + Rezdy: ${v.bookingRef}, ${v.tripName}${v.departureDate ? `, ${v.departureDate}` : ""}`, html: shell("Booking cancelled", inner) };
 }
 
 // Crew heads-up, 10 days out, when a departure is still under 5 travellers.

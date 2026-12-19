@@ -15,10 +15,13 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
   const [choice, setChoice] = useState<RefundChoice | null>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // The guest is emailed unless this is unticked (a comp or test booking, say). Reden and Adel always are (19 Dec 2026).
+  const [emailGuest, setEmailGuest] = useState(true);
 
   const id = String(row.id);
   const ref = String(row.booking_ref ?? "this booking");
   const guest = String(row.lead_name ?? "this guest");
+  const guestEmail = String(row.lead_email ?? "").trim();
   const spots = Number(row.group_size ?? 1) || 1;
   const fromTripBuilder = String(row.stripe_session_id ?? "").startsWith("tb:");
 
@@ -39,9 +42,13 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
     if (amount === 0 && !confirm(`Cancel ${ref} with no refund?\n\nThis can't be undone here.`)) return;
     setSending(true);
     try {
-      const res = await adminApi.cancelBooking(id, amount > 0 ? choice : "none", amount);
-      if (res.refund && res.refund.status !== "sent") { setFailed(res.refund.error ?? "Stripe didn't accept it"); return; }
-      toast.success(res.refund ? `Booking cancelled and ${usd(res.refund.cents)} is on its way back to the card.` : "Booking cancelled. No more payments will be taken.");
+      const res = await adminApi.cancelBooking(id, amount > 0 ? choice : "none", amount, emailGuest && !!guestEmail);
+      const told = res.emails
+        ? [res.emails.guest ? "the guest" : "", res.emails.ops ? "Reden and Adel" : ""].filter(Boolean).join(" and ")
+        : "";
+      const mailNote = told ? ` Emailed ${told}.` : " The emails didn't go: tell the guest and Reden and Adel yourself.";
+      if (res.refund && res.refund.status !== "sent") { setFailed(res.refund.error ?? "Stripe didn't accept it"); toast(mailNote.trim()); return; }
+      toast.success((res.refund ? `Booking cancelled and ${usd(res.refund.cents)} is on its way back to the card.` : "Booking cancelled. No more payments will be taken.") + mailNote);
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not cancel the booking");
@@ -101,9 +108,13 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
                 ))}
               </div>
             )}
-            <p className="mt-4 text-xs text-mm-black/70">
+            <label className={`mt-4 flex gap-3 border-[2px] border-mm-black p-3 text-sm ${guestEmail ? "cursor-pointer bg-mm-paper" : "cursor-not-allowed opacity-60"}`}>
+              <input type="checkbox" checked={emailGuest && !!guestEmail} disabled={!guestEmail || sending} onChange={(e) => setEmailGuest(e.target.checked)} className="mt-1" />
+              <span><strong className="block">Email the guest</strong>{guestEmail ? `Tells ${guestEmail} the booking is cancelled, and the refund if there is one.` : "There's no email on this booking, so tell them yourself."}</span>
+            </label>
+            <p className="mt-3 text-xs text-mm-black/70">
               {fromTripBuilder ? "This came from the trip builder, so it closes the whole trip there too. " : ""}
-              Any payment still to come is stopped and the spots are freed. The guest isn't emailed, so tell them yourself. Refunds go to the card they paid with, usually within 5 to 10 working days.
+              Any payment still to come is stopped and the spots are freed. Reden and Adel get an email to cancel it in Cloudbeds and Rezdy. Refunds go to the card they paid with, usually within 5 to 10 working days.
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={onClose} disabled={sending} className="rounded-none border-[2px] border-mm-black">KEEP BOOKING</Button>
