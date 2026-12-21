@@ -20,7 +20,7 @@ import {
   saleCapFor,
   saleOffPerSpot,
 } from "../_shared/black-friday.ts";
-import { CREATOR_CODE_TRIP_MESSAGE, discountCodeProblem } from "../_shared/creator-codes.ts";
+import { discountCodeProblem } from "../_shared/creator-codes.ts";
 
 const DEPOSIT_PER_SPOT = 99;
 const DEPOSIT_THRESHOLD_DAYS = 7;
@@ -273,13 +273,10 @@ Deno.serve(async (req) => {
         .eq("code", safe)
         .maybeSingle();
       if (d) {
-        // Same rules as validate-discount. Creator and partner codes only work on
-        // the 14-day trips: say so rather than quietly dropping the code,
-        // so a checkout that skipped the on-screen checker can't book with one.
+        // Same rules as validate-discount.
         const problem = discountCodeProblem(d, "Code", {
-          label: SLUG_TO_LABEL[tripSlug], departureDate: depDate, tripDays: trip.days,
+          label: SLUG_TO_LABEL[tripSlug], departureDate: depDate,
         });
-        if (problem === CREATOR_CODE_TRIP_MESSAGE) return err(CREATOR_CODE_TRIP_MESSAGE);
         if (!problem && (!onSale || d.is_creator === true)) {
           // Percent codes: discount_amount holds the percentage of the subtotal.
           // Stacked codes: fixed off first, then stack_percent of the remainder

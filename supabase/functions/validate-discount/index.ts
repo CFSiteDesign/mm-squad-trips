@@ -31,12 +31,10 @@ Deno.serve(async (req) => {
     const sb = createClient(url, key);
 
     // Shared validity check (also used by create-checkout-session) — returns a
-    // reason string, or null if the code is usable. The trip's length decides
-    // whether creator and partner codes work on it.
+    // reason string, or null if the code is usable.
     const label = SLUG_TO_LABEL[tripSlug];
-    const { data: tripRow } = await sb.from("trips").select("days").eq("slug", tripSlug).maybeSingle();
     const checkCode = (d: Record<string, unknown>, name: string): string | null =>
-      discountCodeProblem(d, name, { label, departureDate, tripDays: tripRow?.days });
+      discountCodeProblem(d, name, { label, departureDate });
 
     const { data: d } = await sb
       .from("discount_codes")
