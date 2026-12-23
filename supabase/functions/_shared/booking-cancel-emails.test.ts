@@ -3,11 +3,11 @@ import { cancelEmails, longDate, usd } from "./booking-cancel-emails.ts";
 
 const info = { bookingRef: "SOL-LAO-009", leadName: "Sam Tester", leadEmail: "sam@example.com", spots: 2, tripName: "Laos Ultimate", departureDate: "2027-01-10" };
 
-Deno.test("cancel: the guest and Reden + Adel are both emailed", () => {
+Deno.test("cancel: the guest and Reden, Adel + Mark are all emailed", () => {
   const out = cancelEmails(info, { status: "sent", cents: 9900 }, true);
   assertEquals(out.map((m) => m.templateName), ["booking_cancelled", "booking_cancelled_ops"]);
   assertEquals(out[0].to, ["sam@example.com"]);
-  assertEquals(out[1].to, ["reden@madmonkeyhostels.com", "adel@madmonkeyhostels.com"]);
+  assertEquals(out[1].to, ["reden@madmonkeyhostels.com", "adel@madmonkeyhostels.com", "mark.tabugo@madmonkeyhostels.com"]);
   assertStringIncludes(out[0].html, "Hey Sam,");
   assertStringIncludes(out[0].html, "We've refunded <strong>$99</strong>");
   assertStringIncludes(out[0].subject, "SOL-LAO-009");

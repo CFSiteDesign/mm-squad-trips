@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       const { id } = body;
       const choice = String(body.refund ?? "none") as RefundChoice;
       if (!["none", "policy", "full"].includes(choice)) return jr({ error: "Unknown refund choice" }, 400);
-      // The guest is emailed unless admin unticks it; Reden and Adel always are (19 Dec 2026).
+      // The guest is emailed unless admin unticks it; Reden, Adel and Mark always are (19 Dec 2026).
       const emailGuest = body.email_guest !== false;
       const found = await readForCancel(sb, id);
       if ("error" in found) return jr({ error: found.error }, found.code);
@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
   }
 });
 
-/** Tell the guest, and Reden + Adel. Best effort: the booking is already cancelled, so a failed email never undoes it. */
+/** Tell the guest, and Reden, Adel + Mark. Best effort: the booking is already cancelled, so a failed email never undoes it. */
 async function sendCancelEmails(sb: SupabaseClient, id: string, refund: CancelRefund, emailGuest: boolean): Promise<{ guest: boolean; ops: boolean }> {
   try {
     const { data } = await sb.from("bookings")

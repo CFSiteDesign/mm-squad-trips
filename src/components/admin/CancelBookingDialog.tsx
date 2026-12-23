@@ -15,7 +15,7 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
   const [choice, setChoice] = useState<RefundChoice | null>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  // The guest is emailed unless this is unticked (a comp or test booking, say). Reden and Adel always are (19 Dec 2026).
+  // The guest is emailed unless this is unticked (a comp or test booking, say). Reden, Adel and Mark always are (19 Dec 2026).
   const [emailGuest, setEmailGuest] = useState(true);
 
   const id = String(row.id);
@@ -44,9 +44,9 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
     try {
       const res = await adminApi.cancelBooking(id, amount > 0 ? choice : "none", amount, emailGuest && !!guestEmail);
       const told = res.emails
-        ? [res.emails.guest ? "the guest" : "", res.emails.ops ? "Reden and Adel" : ""].filter(Boolean).join(" and ")
+        ? [res.emails.guest ? "the guest" : "", res.emails.ops ? "Reden, Adel and Mark" : ""].filter(Boolean).join(", ")
         : "";
-      const mailNote = told ? ` Emailed ${told}.` : " The emails didn't go: tell the guest and Reden and Adel yourself.";
+      const mailNote = told ? ` Emailed ${told}.` : " The emails didn't go: tell the guest, Reden, Adel and Mark yourself.";
       if (res.refund && res.refund.status !== "sent") { setFailed(res.refund.error ?? "Stripe didn't accept it"); toast(mailNote.trim()); return; }
       toast.success((res.refund ? `Booking cancelled and ${usd(res.refund.cents)} is on its way back to the card.` : "Booking cancelled. No more payments will be taken.") + mailNote);
       onDone();
@@ -114,7 +114,7 @@ export function CancelBookingDialog({ row, onClose, onDone }: { row: Record<stri
             </label>
             <p className="mt-3 text-xs text-mm-black/70">
               {fromTripBuilder ? "This came from the trip builder, so it closes the whole trip there too. " : ""}
-              Any payment still to come is stopped and the spots are freed. Reden and Adel get an email to cancel it in Cloudbeds and Rezdy. Refunds go to the card they paid with, usually within 5 to 10 working days.
+              Any payment still to come is stopped and the spots are freed. Reden, Adel and Mark get an email to cancel it in Cloudbeds and Rezdy. Refunds go to the card they paid with, usually within 5 to 10 working days.
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={onClose} disabled={sending} className="rounded-none border-[2px] border-mm-black">KEEP BOOKING</Button>

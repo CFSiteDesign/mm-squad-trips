@@ -29,7 +29,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Cancelling",
-    body: "CANCEL BOOKING works out the refund from Stripe, cancels every spot, emails the guest (untick it for a comp or test) and emails Reden and Adel to cancel it in Cloudbeds and Rezdy.",
+    body: "CANCEL BOOKING works out the refund from Stripe, cancels every spot, emails the guest (untick it for a comp or test) and emails Reden, Adel and Mark to cancel it in Cloudbeds and Rezdy.",
   },
   {
     title: "Booking References",

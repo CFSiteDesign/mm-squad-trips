@@ -101,7 +101,7 @@ export const adminApi = {
     return call<CancelQuote>({ table: "bookings", op: "cancel-quote", id });
   },
   /** Cancels every row of the booking: stops any remaining charge, frees the spots, and sends the refund if one was chosen.
-   *  Then emails the guest (unless emailGuest is false) and Reden + Adel to cancel it in Cloudbeds and Rezdy (19 Dec 2026). */
+   *  Then emails the guest (unless emailGuest is false) and Reden, Adel + Mark to cancel it in Cloudbeds and Rezdy (19 Dec 2026). */
   cancelBooking: (id: string, refund: RefundChoice = "none", expectedCents = 0, emailGuest = true) =>
     call<{ ok: true; spots?: number; trip?: string; refund?: RefundResult; emails?: CancelEmails }>({ table: "bookings", op: "cancel-booking", id, refund, expected_cents: expectedCents, email_guest: emailGuest }),
   /** Change the guest's email on every row of the booking (19 Dec 2026). */

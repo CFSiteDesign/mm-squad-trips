@@ -1,4 +1,4 @@
-// The two emails sent when admin cancels a booking (19 Dec 2026): the guest, and Reden + Adel
+// The two emails sent when admin cancels a booking (19 Dec 2026): the guest, and Reden, Adel + Mark
 // to cancel it in Cloudbeds and Rezdy. Built here so it can be tested; admin-api sends them.
 import { bookingCancelledEmail, bookingCancelOpsEmail, CANCEL_OPS_EMAILS } from "./email.ts";
 

@@ -869,9 +869,9 @@ export function departureCancelledEmail(v: {
   };
 }
 
-// Admin cancelled a booking (19 Dec 2026): the guest hears it from us, and Reden and Adel
-// cancel it in Cloudbeds and Rezdy.
-export const CANCEL_OPS_EMAILS = ["reden@madmonkeyhostels.com", "adel@madmonkeyhostels.com"];
+// Admin cancelled a booking (19 Dec 2026): the guest hears it from us, and Reden, Adel
+// and Mark (Cai, 22 Dec 2026) cancel it in Cloudbeds and Rezdy.
+export const CANCEL_OPS_EMAILS = ["reden@madmonkeyhostels.com", "adel@madmonkeyhostels.com", "mark.tabugo@madmonkeyhostels.com"];
 
 export function bookingCancelledEmail(v: {
   firstName: string;
@@ -904,7 +904,7 @@ ${parts.join("\n")}
   return { subject: `Your ${v.tripName} booking ${v.bookingRef} is cancelled`, html: shell("Booking cancelled", inner) };
 }
 
-/** To Reden and Adel: cancel this booking in Cloudbeds and Rezdy. No admin link (19 Dec 2026). */
+/** To Reden, Adel and Mark: cancel this booking in Cloudbeds and Rezdy. No admin link (19 Dec 2026). */
 export function bookingCancelOpsEmail(v: {
   bookingRef: string;
   guest: string;
