@@ -48,8 +48,8 @@ function steps(crew: boolean): Step[] {
       {
         label: "Booking confirmed", to: "Guest", status: "live",
         note: crew
-          ? "Planned: own crew wording (meeting 13 Oct). Today both routes get this same email."
-          : "Planned: slightly different independent wording (meeting 13 Oct). Today both routes get this same email.",
+          ? "Planned: own crew wording (meeting 13 Oct). Today both routes get this same email, with their full day-by-day at the bottom."
+          : "Planned: slightly different independent wording (meeting 13 Oct). Today both routes get this same email, with their full day-by-day at the bottom.",
         render: () => journeyEmails.confirmation(g),
       },
       { label: "New booking alert", to: OPS_RECIPIENTS, status: "live", render: () => journeyEmails.opsAlert(g) },
@@ -95,8 +95,8 @@ function steps(crew: boolean): Step[] {
       title: "Final details",
       condition: "Meeting point, free pre-trip night, Day 1, packing, WhatsApp group.",
       messages: [
-        { label: "Final details (balance paid)", to: "Guest", status: "live", render: () => journeyEmails.finalPaid(g) },
-        { label: "Final details + pay link (charge failed)", to: "Guest", status: "live", render: () => journeyEmails.finalPayLink(g) },
+        { label: "Final details (balance paid)", to: "Guest", status: "live", note: "The guest's full day-by-day is at the bottom of this one. Open a booking's journey to see theirs.", render: () => journeyEmails.finalPaid(g) },
+        { label: "Final details + pay link (charge failed)", to: "Guest", status: "live", note: "The guest's full day-by-day is at the bottom of this one. Open a booking's journey to see theirs.", render: () => journeyEmails.finalPayLink(g) },
       ],
     },
     {

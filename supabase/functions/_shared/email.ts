@@ -186,11 +186,12 @@ function render(tpl: string, vars: Record<string, string | number | undefined | 
 
 const LOGO = `${APP_URL}/all-in.png`;
 
+// width="600" is for Outlook; everywhere else the CSS lets it shrink to fit a phone instead of being zoomed out.
 function shell(title: string, bodyInner: string, contact = "cs@madmonkeyhostels.com"): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head>
 <body style="margin:0;padding:0;background:#f5efe2;font-family:Montserrat,Arial,sans-serif;color:#0a0a0a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5efe2"><tr><td align="center" style="padding:24px 16px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:2px solid #0a0a0a;box-shadow:8px 8px 0 #0a0a0a">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:2px solid #0a0a0a;box-shadow:8px 8px 0 #0a0a0a">
 <tr><td style="padding:20px 24px 0 24px" align="left">
 <img src="${LOGO}" alt="Mad Monkey ALL IN" width="120" style="display:block;border:0">
 </td></tr>
@@ -207,6 +208,13 @@ Mad Monkey Hostels · ALL IN Trips · Questions? ${contact}
 // (src/data/itinerary-note.ts, kept word for word the same by its test).
 export const ITINERARY_NOTE =
   "We always aim to make the experience as advertised, but travelling can be bumpy and sometimes the itinerary changes based on availability.";
+
+// Where the guest's day-by-day sits in their emails (Kyle, 24 Dec 2026): last, so paying and the final details stay on top.
+const DAY_BY_DAY_BELOW = "Your full day by day is at the bottom of this email.";
+
+/** The day-by-day with Kyle's note under it, for the pre-departure emails (the confirmation already has the note). */
+const dayByDayWithNote = (itineraryHtml?: string) =>
+  itineraryHtml ? `${itineraryHtml}\n<tr><td style="padding:0 24px 20px 24px;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</td></tr>` : "";
 
 /** Creator-code perks block — prize draw + 2 free Loyalty nights (3-month validity). */
 export function creatorPerksBlock(creatorCode?: string | null): string {
@@ -249,6 +257,8 @@ export function bookingConfirmedEmail(v: {
   tripBuilderRef?: string;
   /** A change to this one departure (departureHeadsUp), e.g. the Koh Rong package on New Year's Eve. */
   headsUp?: { title: string; body: string } | null;
+  /** The guest's own day-by-day (guestItineraryBlock), as trusted table rows. */
+  itineraryHtml?: string;
 }): { subject: string; html: string } {
   const headsUpBlock = v.headsUp
     ? `<p style="margin:0 0 16px 0;padding:10px 12px;border:2px solid #0a0a0a;background:#ccff01"><strong>${escapeHtml(v.headsUp.title)}</strong> ${escapeHtml(v.headsUp.body)}</p>`
@@ -273,7 +283,7 @@ export function bookingConfirmedEmail(v: {
 </td></tr>
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
-<p style="margin:0 0 12px 0">You're booked on <strong>{{tripName}}</strong> on <strong>{{departureDate}}</strong>. You're locked in.</p>
+<p style="margin:0 0 12px 0">You're booked on <strong>{{tripName}}</strong> on <strong>{{departureDate}}</strong>. You're locked in.${v.itineraryHtml ? ` ${DAY_BY_DAY_BELOW}` : ""}</p>
 ${headsUpBlock}{{creatorPerks}}
 ${balanceBlock}
 <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</p>
@@ -285,7 +295,7 @@ ${balanceBlock}
   ).replace("{{creatorPerks}}", creatorPerksBlock(v.creatorCode));
   return {
     subject: `You're confirmed ✅ See you in ${v.tripCountry}!`,
-    html: shell("You're confirmed", inner),
+    html: shell("You're confirmed", inner + (v.itineraryHtml ?? "")),
   };
 }
 
@@ -318,6 +328,8 @@ export function balanceReminderEmail(v: {
   bookingRef: string;
   finalDetailsHtml: string;
   whatsappUrl: string;
+  /** The guest's own day-by-day (guestItineraryBlock), as trusted table rows. */
+  itineraryHtml?: string;
 }): { subject: string; html: string } {
   const inner = render(
     `<tr><td style="padding:16px 24px 8px 24px">
@@ -325,7 +337,7 @@ export function balanceReminderEmail(v: {
 </td></tr>
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
-<p style="margin:0 0 12px 0">Nearly there! Your <strong>{{tripName}}</strong> trip kicks off on <strong>{{departureDate}}</strong> and the countdown is on 🚨</p>
+<p style="margin:0 0 12px 0">Nearly there! Your <strong>{{tripName}}</strong> trip kicks off on <strong>{{departureDate}}</strong> and the countdown is on 🚨${v.itineraryHtml ? ` ${DAY_BY_DAY_BELOW}` : ""}</p>
 
 <div style="margin:18px 0;padding:16px;border:2px solid #0a0a0a;background:#ffc000">
 <div style="font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px">💳 Balance still outstanding</div>
@@ -342,7 +354,7 @@ ${whatsappBox(v.whatsappUrl)}
   ).replace(FINAL_DETAILS_SLOT, v.finalDetailsHtml); // trusted HTML, built server-side per trip slug
   return {
     subject: `${daysLabel(v.daysToGo)} to ${v.tripCountry} 🎒 Balance + final details`,
-    html: shell(`${daysLabel(v.daysToGo)} to go`, inner),
+    html: shell(`${daysLabel(v.daysToGo)} to go`, inner + dayByDayWithNote(v.itineraryHtml)),
   };
 }
 
@@ -388,6 +400,8 @@ export function tripCountdownEmail(v: {
   bookingRef: string;
   finalDetailsHtml: string;
   whatsappUrl: string;
+  /** The guest's own day-by-day (guestItineraryBlock), as trusted table rows. */
+  itineraryHtml?: string;
 }): { subject: string; html: string } {
   const inner = render(
     `<tr><td style="padding:16px 24px 8px 24px">
@@ -395,7 +409,7 @@ export function tripCountdownEmail(v: {
 </td></tr>
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
-<p style="margin:0 0 12px 0">Nearly there! Your <strong>{{tripName}}</strong> trip starts on <strong>{{departureDate}}</strong>. You're all paid up, so all that's left is packing 🎒</p>
+<p style="margin:0 0 12px 0">Nearly there! Your <strong>{{tripName}}</strong> trip starts on <strong>{{departureDate}}</strong>. You're all paid up, so all that's left is packing 🎒${v.itineraryHtml ? ` ${DAY_BY_DAY_BELOW}` : ""}</p>
 
 ${FINAL_DETAILS_SLOT}
 ${whatsappBox(v.whatsappUrl)}
@@ -406,7 +420,34 @@ ${whatsappBox(v.whatsappUrl)}
   ).replace(FINAL_DETAILS_SLOT, v.finalDetailsHtml); // trusted HTML, built server-side per trip slug
   return {
     subject: `${daysLabel(v.daysToGo)} to ${v.tripCountry} 🎒 Final details inside`,
-    html: shell(`${daysLabel(v.daysToGo)} to go`, inner),
+    html: shell(`${daysLabel(v.daysToGo)} to go`, inner + dayByDayWithNote(v.itineraryHtml)),
+  };
+}
+
+// The day-by-day on its own, for guests whose final details went out before those emails carried it
+// (send-departure-reminders, day_by_day_refs; Charlie, 26 Dec 2026).
+export function dayByDayEmail(v: {
+  firstName: string;
+  tripCountry: string;
+  tripName: string;
+  departureDate: string;
+  bookingRef: string;
+  itineraryHtml: string;
+}): { subject: string; html: string } {
+  const inner = render(
+    `<tr><td style="padding:16px 24px 8px 24px">
+<h1 style="margin:0;font-size:28px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em">Your {{tripCountry}} day by day 🗓️</h1>
+</td></tr>
+<tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 12px 0">Hey {{firstName}},</p>
+<p style="margin:0 0 12px 0">Your <strong>{{tripName}}</strong> trip starts on <strong>{{departureDate}}</strong>. Here's the full plan, day by day, so keep this one handy.</p>
+<p style="margin:0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong></p>
+</td></tr>`,
+    { firstName: v.firstName, tripCountry: v.tripCountry, tripName: v.tripName, departureDate: v.departureDate, bookingRef: v.bookingRef },
+  );
+  return {
+    subject: `Your ${v.tripCountry} day by day 🗓️`,
+    html: shell("Your day by day", inner + dayByDayWithNote(v.itineraryHtml)),
   };
 }
 

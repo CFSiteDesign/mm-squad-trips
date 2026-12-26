@@ -1,9 +1,10 @@
-// The guest's dated day-by-day, without any database or HTML: the team's new-booking email (itinerary.ts) and the
-// admin booking screen (Reden, 6 Dec 2026) both use it, so a booking reads the same in both places. The admin page
-// imports this file too, so it has no imports of its own.
+// The guest's dated day-by-day, without any database: the team's new-booking email (itinerary.ts), the guest emails
+// (guestItineraryBlock, 26 Dec 2026) and the admin booking screen (Reden, 6 Dec 2026) all use it, so a booking reads the
+// same everywhere. The admin page imports this file too, so it has no imports of its own.
 // The days themselves live in `trip_itineraries`, never in this public repo.
 
-export type ItineraryItem = { kind: string; text: string; note?: string };
+/** `note` is for the team only. `guest` is what the guest reads instead of `text`; false keeps the line out of their email. */
+export type ItineraryItem = { kind: string; text: string; note?: string; guest?: string | false };
 export type ItineraryDay = { title: string; plan?: string; items: ItineraryItem[] };
 export type TripItinerary = { edition: string; booked_before: string | null; source: string; start_weekday: number; days: ItineraryDay[] };
 
@@ -76,3 +77,43 @@ export function itineraryText(it: TripItinerary | null, departureDate: string, h
 }
 
 const oneLine = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
+
+export const esc = (s: unknown) =>
+  String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/**
+ * What a guest reads for one line of a day, or null to leave it out. The sheets are written for the team, so this only lets
+ * through what is safe by default: notes never show, "other" lines and unknown kinds only show with their own `guest` text,
+ * and a stay is just the place (no bed type or rate).
+ */
+export function guestLine(x: ItineraryItem): string | null {
+  if (x.guest === false) return null;
+  if (typeof x.guest === "string") return oneLine(x.guest) || null;
+  if (x.kind === "other" || !KIND[x.kind]) return null;
+  const text = oneLine(x.text);
+  return (x.kind === "stay" ? text.replace(/\s*\([^()]*\)$/, "").replace(/,\s*(standard|dorm|\d+-bed)\b.*$/i, "") : text) || null;
+}
+
+/**
+ * The guest's own day-by-day for their emails, as table rows (Kyle, 24 Dec 2026: guests should get their itinerary by email).
+ * "" when there are no days yet, or when the departure is on another weekday than the days were built for: better no
+ * day-by-day than wrong nights. Everything is escaped here.
+ */
+export function guestItineraryBlock(it: TripItinerary | null, departureDate: string): string {
+  if (!it?.days?.length || !utc(departureDate) || offWeekday(it, departureDate)) return "";
+  const rows = it.days.map((day, i) => {
+    const lines = day.items.map((x) => {
+      const text = guestLine(x);
+      return text === null ? "" : `<tr><td width="76" style="padding:2px 8px 2px 0;vertical-align:top;font-size:12px;line-height:1.6;font-weight:700;color:#555">${esc(kindLabel(x.kind))}</td><td style="padding:2px 0;vertical-align:top;font-size:14px;line-height:1.45;color:#0a0a0a">${esc(text)}</td></tr>`;
+    }).join("");
+    return `<tr><td style="padding:8px 12px;background:#ccff01;border:1px solid #0a0a0a;color:#0a0a0a"><strong>Day ${i + 1} · ${dayDate(departureDate, i + 1)}</strong><br>${esc(day.title)}</td></tr>
+<tr><td style="padding:10px 12px;border:1px solid #0a0a0a">${
+      day.plan ? `<div style="margin:0 0 ${lines ? 8 : 0}px 0">${esc(day.plan)}</div>` : ""
+    }${lines ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table>` : ""}</td></tr>`;
+  }).join("\n");
+  return `<tr><td style="padding:0 24px 16px 24px;font-size:14px;line-height:1.5;color:#0a0a0a">
+<h2 style="margin:0 0 10px 0;font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em">Your day by day</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #0a0a0a;border-collapse:collapse">
+${rows}
+</table></td></tr>`;
+}

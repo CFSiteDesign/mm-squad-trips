@@ -25,7 +25,7 @@ function chatsBlock(chats: PropertyChat[]): string {
 ${chats
   .map(
     (c) =>
-      `<li style="margin-bottom:6px"><strong>${c.property}:</strong> <a href="${c.url}" style="color:#0a0a0a">${c.url}</a></li>`,
+      `<li style="margin-bottom:6px"><strong>${c.property}:</strong> <a href="${c.url}" style="color:#0a0a0a;word-break:break-all">${c.url}</a></li>`,
   )
   .join("")}
 </ul>

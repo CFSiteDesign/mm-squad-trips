@@ -5,8 +5,9 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { adminApi } from "@/lib/admin";
-import { journeyEmails, type GuestEmailData, type RenderedEmail } from "@/components/admin/journey-emails";
+import { hadDayByDay, journeyEmails, type GuestEmailData, type RenderedEmail } from "@/components/admin/journey-emails";
 import { OPS_RECIPIENTS, ViewEmailButton, useEmailPreview } from "@/components/admin/GuestJourneys";
+import { guestItineraryBlock } from "../../../supabase/functions/_shared/itinerary-days";
 
 type Row = Record<string, unknown>;
 type State = "done" | "upcoming" | "skipped" | "failed" | "info";
@@ -92,15 +93,22 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
     bookingUrl: "https://madmonkeyhostels.com/all-in-trips/booking-success", spots, crew,
     paidToday: paid, balance, total, hasBalance: deposit,
   };
+  // This guest's day-by-day, for the emails that carry one: not sent yet, or sent since they started to (journey-emails.ts).
+  const withDays = async (sentAt: string): Promise<GuestEmailData> => {
+    if (sentAt && !hadDayByDay(sentAt)) return g;
+    const r = await adminApi.itinerary(str(lead.id));
+    return { ...g, itineraryHtml: guestItineraryBlock(r.itinerary, str(r.departure_date).slice(0, 10)) };
+  };
   const ifCancelled = (item: Item): Item => (cancelled && item.state === "upcoming" ? { ...item, state: "skipped", detail: "Booking cancelled" } : item);
 
+  const confirmedLog = sent(["booking_confirmed", "solo_booking_confirmed", "booking_confirmation", "backfill_booking_confirmation"]);
   const opsLog = data.emails.find((e) => str(e.template_name) === "booking_ops_notification" && str(e.subject).includes(str(lead.lead_name)));
   const steps: Step[] = [
     {
       when: "At booking",
       date: when(str(lead.created_at)),
       items: [
-        { label: "Booking confirmed", to: "Guest", ...logged(sent(["booking_confirmed", "solo_booking_confirmed", "booking_confirmation", "backfill_booking_confirmation"]), "Not in the email log (older or admin-added booking)"), render: () => journeyEmails.confirmation(g) },
+        { label: "Booking confirmed", to: "Guest", ...logged(confirmedLog, "Not in the email log (older or admin-added booking)"), render: async () => journeyEmails.confirmation(await withDays(str(confirmedLog?.created_at) || str(lead.created_at))) },
         { label: "New booking alert", to: OPS_RECIPIENTS, ...logged(opsLog, "Not found in the email log"), render: () => journeyEmails.opsAlert(g) },
         lead.klaviyo_last_error
           ? { label: "Klaviyo", state: "failed", detail: str(lead.klaviyo_last_error) }
@@ -167,9 +175,9 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
     date: depDate ? `${dateLabel(plusDays(depDate, -6))} to ${dateLabel(plusDays(depDate, -4))}` : "",
     items: [ifCancelled(
       finalSent
-        ? { label: "Final details", state: "done", detail: `Sent ${when(finalSent)}`, to: "Guest", render: () => (finalLog && str(finalLog.template_name) === "balance_reminder_7d" ? journeyEmails.finalPayLink(g) : journeyEmails.finalPaid(g)) }
+        ? { label: "Final details", state: "done", detail: `Sent ${when(finalSent)}`, to: "Guest", render: async () => { const gd = await withDays(finalSent); return finalLog && str(finalLog.template_name) === "balance_reminder_7d" ? journeyEmails.finalPayLink(gd) : journeyEmails.finalPaid(gd); } }
         : daysOut > 4
-          ? { label: payLinkVersion ? "Final details + pay link" : "Final details", state: "upcoming", detail: daysOut > 6 ? `Between ${dateLabel(plusDays(depDate, -6))} and ${dateLabel(plusDays(depDate, -4))}` : "Next daily run (14:00 UTC)", to: "Guest", render: () => (payLinkVersion ? journeyEmails.finalPayLink(g) : journeyEmails.finalPaid(g)) }
+          ? { label: payLinkVersion ? "Final details + pay link" : "Final details", state: "upcoming", detail: daysOut > 6 ? `Between ${dateLabel(plusDays(depDate, -6))} and ${dateLabel(plusDays(depDate, -4))}` : "Next daily run (14:00 UTC)", to: "Guest", render: async () => { const gd = await withDays(""); return payLinkVersion ? journeyEmails.finalPayLink(gd) : journeyEmails.finalPaid(gd); } }
           : { label: "Final details", state: daysOut < 0 ? "info" : "failed", detail: daysOut < 0 ? "Trip has started" : "Not sent", to: "Guest" },
     )],
   });

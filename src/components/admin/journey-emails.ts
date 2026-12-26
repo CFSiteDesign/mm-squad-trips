@@ -24,7 +24,16 @@ export type GuestEmailData = {
   balance: number;
   total: number;
   hasBalance: boolean;
+  /** This booking's own day-by-day (guestItineraryBlock). Left out for the sample guest. */
+  itineraryHtml?: string;
 };
+
+/**
+ * When guest emails started carrying the day-by-day. The admin fills today's template even for an email that has already
+ * gone, so anything sent before this is previewed without it: that guest never got one.
+ */
+export const DAY_BY_DAY_SINCE = "2026-12-26T00:55:00Z";
+export const hadDayByDay = (sentAt: string) => Date.parse(sentAt) >= Date.parse(DAY_BY_DAY_SINCE);
 
 export type RenderedEmail = { subject: string; html: string };
 
@@ -37,7 +46,7 @@ export const journeyEmails = {
     (await email()).bookingConfirmedEmail({
       firstName: g.first, tripCountry: g.country, tripName: g.tripName, departureDate: g.date, spots: g.spots,
       balanceAmount: usd(g.balance), balanceDueDate: g.dueDate, payBalanceUrl: g.bookingUrl, bookingRef: g.ref,
-      bookingUrl: g.bookingUrl, hasBalance: g.hasBalance,
+      bookingUrl: g.bookingUrl, hasBalance: g.hasBalance, itineraryHtml: g.itineraryHtml,
     }),
   opsAlert: async (g: GuestEmailData): Promise<RenderedEmail> =>
     (await email()).bookingOpsNotificationEmail({
@@ -73,7 +82,7 @@ export const journeyEmails = {
     const d = (await details()).tripFinalDetails(g.slug);
     return (await email()).tripCountdownEmail({
       firstName: g.first, tripCountry: g.country, tripName: g.shortTrip, departureDate: g.date, daysToGo,
-      bookingRef: g.ref, finalDetailsHtml: d.finalDetailsHtml, whatsappUrl: d.whatsappUrl,
+      bookingRef: g.ref, finalDetailsHtml: d.finalDetailsHtml, whatsappUrl: d.whatsappUrl, itineraryHtml: g.itineraryHtml,
     });
   },
   finalPayLink: async (g: GuestEmailData, daysToGo = 5): Promise<RenderedEmail> => {
@@ -81,7 +90,7 @@ export const journeyEmails = {
     return (await email()).balanceReminderEmail({
       firstName: g.first, tripCountry: g.country, tripName: g.shortTrip, departureDate: g.date, daysToGo,
       balanceAmount: usd(g.balance), payBalanceUrl: g.bookingUrl, bookingRef: g.ref,
-      finalDetailsHtml: d.finalDetailsHtml, whatsappUrl: d.whatsappUrl,
+      finalDetailsHtml: d.finalDetailsHtml, whatsappUrl: d.whatsappUrl, itineraryHtml: g.itineraryHtml,
     });
   },
 };

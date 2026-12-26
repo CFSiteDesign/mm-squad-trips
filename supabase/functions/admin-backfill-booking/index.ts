@@ -16,7 +16,7 @@ import {
   bookingConfirmedEmail,
   countryForSlug,
 } from "../_shared/email.ts";
-import { loadItineraryBlock } from "../_shared/itinerary.ts";
+import { loadBookingItineraries } from "../_shared/itinerary.ts";
 import { departureHeadsUp } from "../_shared/departure-notes.ts";
 
 function envClient() {
@@ -209,6 +209,7 @@ async function processSession(
     try {
       const country = countryForSlug(m.trip_slug as string) || "your trip";
       const firstName = ((m.lead_name as string) || "").split(" ")[0] || "traveler";
+      const itinerary = await loadBookingItineraries(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000));
       {
         const balanceTotal = Math.max(0, fullDue - amountPaidTotal);
         const depForDue = new Date(((m.departure_date as string) || "") + "T00:00:00Z");
@@ -228,6 +229,7 @@ async function processSession(
           hasBalance: balanceTotal > 0,
           creatorCode: m.creator_code || null,
           headsUp: departureHeadsUp(m.trip_slug as string, m.departure_date as string),
+          itineraryHtml: itinerary.guest,
         });
         await sendEmail({ to: m.lead_email as string, subject, html, templateName: "backfill_booking_confirmation" });
         await sb.from("bookings").update({ trip_confirmed_notified_at: new Date().toISOString() }).eq("stripe_session_id", sessionId);
@@ -246,7 +248,7 @@ async function processSession(
           squadCode: (m.squad_code as string) || undefined,
           discountCode: (m.discount_code as string) || undefined,
           bookingType: isSolo || m.lead_solo === "true" ? "solo" : "group",
-          itineraryHtml: await loadItineraryBlock(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000)),
+          itineraryHtml: itinerary.team,
         });
         const cc = opsCcForTrip(m.trip_name as string | null, m.trip_slug as string | null);
         await sendEmail({

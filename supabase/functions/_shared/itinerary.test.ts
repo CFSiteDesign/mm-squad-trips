@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { dayDate, itineraryBlock, loadItineraryBlock, loadTeamItineraryBlocks, pickItinerary, teamItineraryBlocks, type TripItinerary } from "./itinerary.ts";
-import { bookingOpsNotificationEmail, departureTeamReminderEmail } from "./email.ts";
+import { dayDate, itineraryBlock, loadBookingItineraries, loadGuestItinerary, loadTeamItineraryBlocks, pickItinerary, teamItineraryBlocks, type TripItinerary } from "./itinerary.ts";
+import { guestItineraryBlock, guestLine } from "./itinerary-days.ts";
+import { balanceReminderEmail, bookingConfirmedEmail, bookingOpsNotificationEmail, dayByDayEmail, departureTeamReminderEmail, ITINERARY_NOTE, tripCountdownEmail } from "./email.ts";
 
 const now: TripItinerary = {
   edition: "", booked_before: null, source: "NEW SHEET", start_weekday: 4,
@@ -44,17 +45,18 @@ Deno.test("sheet text can't break the email", () => {
   assert(!html.includes("<script>") && !html.includes("<b>x</b>"));
 });
 
+const loadTeamVersion = async (...a: Parameters<typeof loadBookingItineraries>) => (await loadBookingItineraries(...a)).team;
 const fake = (result: unknown) => ({ from: () => ({ select: () => ({ eq: () => result }) }) }) as never;
 
 Deno.test("a failed, throwing or silent read never stops the email", async () => {
-  assertEquals(await loadItineraryBlock(fake(Promise.resolve({ data: null, error: { message: "relation does not exist" } })), "cambodia", "2026-12-31", new Date()), "");
-  assertEquals(await loadItineraryBlock(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", new Date()), "");
-  assertEquals(await loadItineraryBlock(fake(new Promise(() => {})), "cambodia", "2026-12-31", new Date()), "");
-  assertEquals(await loadItineraryBlock(fake(null), "", "2026-12-31", new Date()), "");
+  assertEquals(await loadTeamVersion(fake(Promise.resolve({ data: null, error: { message: "relation does not exist" } })), "cambodia", "2026-12-31", new Date()), "");
+  assertEquals(await loadTeamVersion(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", new Date()), "");
+  assertEquals(await loadTeamVersion(fake(new Promise(() => {})), "cambodia", "2026-12-31", new Date()), "");
+  assertEquals(await loadTeamVersion(fake(null), "", "2026-12-31", new Date()), "");
 });
 
 Deno.test("a good read lands in the booking email, and the email without it is unchanged", async () => {
-  const block = await loadItineraryBlock(fake(Promise.resolve({ data: [old, now], error: null })), "cambodia", "2026-12-31", new Date("2026-12-04T00:00:00Z"));
+  const block = await loadTeamVersion(fake(Promise.resolve({ data: [old, now], error: null })), "cambodia", "2026-12-31", new Date("2026-12-04T00:00:00Z"));
   const v = { leadName: "Sam {{bookingRef}}", leadEmail: "sam@example.com", tripName: "Cambodia Ultimate", departureDate: "2026-12-31", spots: 1, amount: "0.00 USD", bookingRef: "SOL-CAM-999" };
   const withIt = bookingOpsNotificationEmail({ ...v, itineraryHtml: block });
   const without = bookingOpsNotificationEmail(v);
@@ -100,4 +102,83 @@ Deno.test("the reminder email shows the day-by-day under the manifest, and still
   const failed = await loadTeamItineraryBlocks(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", guests);
   assertEquals(failed, "");
   assertEquals(departureTeamReminderEmail({ ...v, itineraryHtml: failed }).html, departureTeamReminderEmail(v).html);
+});
+
+// The guest's own version (Kyle, 24 Dec 2026).
+const guestTrip: TripItinerary = {
+  edition: "", booked_before: null, source: "NEW SHEET", start_weekday: 4,
+  days: [
+    { title: "Welcome", plan: "Dinner with the crew.", items: [
+      { kind: "dinner", text: "Family dinner (6:30 PM)", note: "If the guest is solo, give a $20 bar tab instead." },
+      { kind: "other", text: "Not on this trip: the pub crawl" },
+      { kind: "odd", text: "Ask the GM" },
+      { kind: "transfer", text: "Bus station pick-up", guest: false },
+      { kind: "stay", text: "Mad Monkey Koh Rong, 12-bed dorm (special rate)" },
+    ] },
+    { title: "Travel", items: [
+      { kind: "activity", text: "Trek (third party)", guest: "Trek (meet at reception 9:00 AM)" },
+      { kind: "other", text: "Dinner is extra", guest: "Dinner is extra (200,000 VND)" },
+      { kind: "stay", text: "Mountain retreat, Ha Giang (part of the Loop)" },
+    ] },
+  ],
+};
+
+Deno.test("the guest's version has every day, dated, with times, and none of the team's notes", () => {
+  const html = guestItineraryBlock(guestTrip, "2026-12-31");
+  for (const s of ["Day 1 · Thu 31 Dec 2026", "Day 2 · Fri 1 Jan 2027", "Family dinner (6:30 PM)", "Trek (meet at reception 9:00 AM)", "Dinner is extra (200,000 VND)", ">Mad Monkey Koh Rong<", ">Mountain retreat, Ha Giang<"]) assertStringIncludes(html, s);
+  for (const s of ["bar tab", "Not on this trip", "Ask the GM", "Bus station", "special rate", "12-bed", "third party", "NEW SHEET", "undefined"]) assert(!html.includes(s), s);
+});
+
+Deno.test("a stay is just the place for a guest", () => {
+  const stay = (text: string) => guestLine({ kind: "stay", text });
+  assertEquals(stay("Mad Monkey Hanoi, standard 8-bed dorm (included in the Loop price)"), "Mad Monkey Hanoi");
+  assertEquals(stay("Mad Monkey Hoi An, standard dorm (6-bed or bigger)"), "Mad Monkey Hoi An");
+  assertEquals(stay("Mad Monkey Luang Prabang, dorm bed (night 1 of 4)"), "Mad Monkey Luang Prabang");
+  assertEquals(stay("Homestay, Muang Ngoi"), "Homestay, Muang Ngoi");
+});
+
+Deno.test("a guest never gets a day-by-day that could be wrong or half empty", () => {
+  assertEquals(guestItineraryBlock(guestTrip, "2026-12-30"), ""); // built for a Thursday
+  assertEquals(guestItineraryBlock(guestTrip, ""), "");
+  assertEquals(guestItineraryBlock(null, "2026-12-31"), "");
+  assertEquals(guestItineraryBlock({ ...guestTrip, days: [] }, "2026-12-31"), "");
+});
+
+Deno.test("guest text can't break the email", () => {
+  const html = guestItineraryBlock({ ...guestTrip, days: [{ title: "<b>x</b>", plan: "<i>", items: [{ kind: "drinks", text: "x", guest: "<script>1</script>" }] }] }, "2026-12-31");
+  assert(!html.includes("<script>") && !html.includes("<b>x</b>") && !html.includes("<i>"));
+});
+
+Deno.test("one read gives both versions, and a failed one leaves both emails without it", async () => {
+  const both = await loadBookingItineraries(fake(Promise.resolve({ data: [guestTrip], error: null })), "cambodia", "2026-12-31", new Date());
+  assertStringIncludes(both.team, "bar tab");
+  assert(both.guest.includes("Your day by day") && !both.guest.includes("bar tab"));
+  assertEquals(await loadBookingItineraries(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", new Date()), { team: "", guest: "" });
+  assertEquals(await loadGuestItinerary(fake(Promise.reject(new Error("network"))), "cambodia", "2026-12-31", new Date()), "");
+  assertEquals(await loadGuestItinerary(fake(Promise.resolve({ data: [guestTrip], error: null })), "cambodia", "2026-12-31", new Date()), both.guest);
+});
+
+Deno.test("the three guest emails carry it once, with Kyle's note, and read as before without it", () => {
+  const itineraryHtml = guestItineraryBlock(guestTrip, "2026-12-31");
+  const near = { firstName: "Sam", tripCountry: "Cambodia", tripName: "14-day Cambodia", departureDate: "Dec 31, 2026", daysToGo: 5, bookingRef: "R1", finalDetailsHtml: "<p>Details</p>", whatsappUrl: "" };
+  const emails = [
+    (x: { itineraryHtml?: string }) => bookingConfirmedEmail({ firstName: "Sam", tripCountry: "Cambodia", tripName: "T", departureDate: "2026-12-31", spots: 1, balanceAmount: "$1", balanceDueDate: "2026-12-24", payBalanceUrl: "https://example.com", bookingRef: "R1", bookingUrl: "https://example.com", hasBalance: true, ...x }).html,
+    (x: { itineraryHtml?: string }) => tripCountdownEmail({ ...near, ...x }).html,
+    (x: { itineraryHtml?: string }) => balanceReminderEmail({ ...near, balanceAmount: "$1", payBalanceUrl: "https://example.com", ...x }).html,
+  ];
+  for (const make of emails) {
+    const html = make({ itineraryHtml });
+    assertEquals(html.split("Your day by day</h2>").length, 2);
+    assertEquals(html.split(ITINERARY_NOTE).length, 2);
+    assertStringIncludes(html, "at the bottom of this email");
+    assert(html.indexOf("Booking ref") < html.indexOf("Your day by day</h2>"));
+    for (const without of [make({}), make({ itineraryHtml: "" })]) assert(!without.includes("day by day") && !without.includes("undefined"));
+  }
+});
+
+Deno.test("the day-by-day on its own has the trip, the days and Kyle's note, and escapes the name", () => {
+  const { subject, html } = dayByDayEmail({ firstName: "<b>Sam", tripCountry: "Cambodia", tripName: "14-day Cambodia", departureDate: "Dec 31, 2026", bookingRef: "R1", itineraryHtml: guestItineraryBlock(guestTrip, "2026-12-31") });
+  assertStringIncludes(subject, "Your Cambodia day by day");
+  for (const s of ["14-day Cambodia", "Dec 31, 2026", "Day 2 · Fri 1 Jan 2027", ITINERARY_NOTE, "&lt;b&gt;Sam", "R1"]) assertStringIncludes(html, s);
+  assert(!html.includes("<b>Sam") && !html.includes("{{") && !html.includes("undefined"));
 });

@@ -3,7 +3,8 @@
 // not yet reminded), sends either:
 //  - balanceReminderEmail (if balance outstanding) with payment link, or
 //  - tripCountdownEmail (if balance already paid)
-// Both emails include trip-specific final details + a property WhatsApp link.
+// Both emails include trip-specific final details, a property WhatsApp link and
+// the guest's day-by-day (Kyle, 24 Dec 2026).
 //
 // Fixed 6 Oct 2026: it selected bookings.trip_slug / trip_name, which don't
 // exist, so every run errored and no guest ever got this email. Trip comes from
@@ -12,6 +13,9 @@
 // later the guest gets the right email (paid, or the pay link if the charge
 // failed). A range rather than one exact day, so a missed run still sends.
 // POST {"dry_run": true} lists what would go out.
+//
+// POST {"day_by_day_refs": ["SOL-VIE-001"]} only sends those bookings their day-by-day (dayByDayEmail), once each:
+// for guests whose final details went out before that email carried it. Add "dry_run": true to see what would go.
 //
 // It also sends the heads-up 3 days before a balance is charged (5 Nov 2026), which
 // the Black Friday T&Cs promise. That's on its own query, so a problem there can't
@@ -22,10 +26,12 @@ import {
   APP_URL,
   balanceHeadsUpEmail,
   balanceReminderEmail,
+  dayByDayEmail,
   sendEmail,
   tripCountdownEmail,
 } from "../_shared/email.ts";
 import { HEADS_UP_DAYS, headsUpDue } from "../_shared/balance-heads-up.ts";
+import { loadGuestItinerary } from "../_shared/itinerary.ts";
 import { tripCountryFromSlug, tripFinalDetails } from "../_shared/trip-details.ts";
 
 function fmtDate(d: string | null | undefined): string {
@@ -100,6 +106,55 @@ async function sendHeadsUps(sb: SupabaseClient, dry: boolean) {
   return out;
 }
 
+const DAY_BY_DAY = "trip_day_by_day";
+
+/** One booking's day-by-day on its own. A booking that already has one in the email log is skipped, so a repeat call is safe. */
+async function sendDayByDays(sb: SupabaseClient, refs: string[], dry: boolean) {
+  const { data: rows, error } = await sb
+    .from("bookings")
+    .select("booking_ref,lead_email,lead_name,created_at,departures!inner(departure_date,status,trips(slug,days))")
+    .eq("spot_number", 1)
+    .eq("status", "Confirmed")
+    .eq("departures.status", "confirmed")
+    .in("booking_ref", refs);
+  if (error) throw new Error(error.message);
+  const { data: log, error: logErr } = await sb.from("email_send_log").select("metadata").eq("template_name", DAY_BY_DAY).eq("status", "sent");
+  if (logErr) throw new Error(logErr.message);
+  const had = new Set((log ?? []).map((l) => (l.metadata as { booking_ref?: string } | null)?.booking_ref));
+  const today = new Date().toISOString().slice(0, 10);
+
+  const out: Array<Record<string, unknown>> = [];
+  for (const ref of refs) {
+    const row = (rows ?? []).find((r) => r.booking_ref === ref);
+    const dep = row?.departures as { departure_date?: string; trips?: { slug?: string; days?: number } | null } | null | undefined;
+    const depDate = dep?.departure_date ?? "";
+    const slug = dep?.trips?.slug ?? "";
+    const skip = (why: string) => out.push({ ref, trip: slug, departure: depDate, result: `skipped: ${why}` });
+    if (!row) { skip("no confirmed booking"); continue; }
+    if (!row.lead_email) { skip("no email address"); continue; }
+    if (depDate < today) { skip("trip has started"); continue; }
+    if (had.has(ref)) { skip("already sent"); continue; }
+    const booked = new Date((row.created_at as string | null) ?? "");
+    const itineraryHtml = await loadGuestItinerary(sb, slug, depDate, isNaN(booked.getTime()) ? new Date() : booked);
+    if (!itineraryHtml) { skip("no day-by-day for this departure"); continue; }
+    if (dry) { out.push({ ref, trip: slug, departure: depDate, result: "would send" }); continue; }
+    const country = tripCountryFromSlug(slug);
+    const { subject, html } = dayByDayEmail({
+      firstName: ((row.lead_name as string | null) ?? "").split(" ")[0] || "traveler",
+      tripCountry: country,
+      tripName: dep?.trips?.days ? `${dep.trips.days}-day ${country}` : country,
+      departureDate: fmtDate(depDate),
+      bookingRef: ref,
+      itineraryHtml,
+    });
+    // sendEmail never throws and logs the outcome itself, so email_send_log is where to check it went.
+    await sendEmail({ to: row.lead_email as string, subject, html, templateName: DAY_BY_DAY, metadata: { booking_ref: ref } });
+    had.add(ref);
+    out.push({ ref, trip: slug, departure: depDate, result: "handed to Resend" });
+  }
+  return out;
+}
+
 const normalizeCronSecret = (value: string | null) => {
   const trimmed = value?.trim() ?? "";
   return /^[0-9a-fA-F]{64}$/.test(trimmed) ? trimmed.toLowerCase() : trimmed;
@@ -130,12 +185,23 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* cron sends {} */ }
   const dry = body.dry_run === true;
+  // Its own job: nothing else runs on this call. A malformed list is refused, not treated as the daily run.
+  if (body.day_by_day_refs !== undefined) {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const refs = Array.isArray(body.day_by_day_refs) ? [...new Set(body.day_by_day_refs.map((r) => String(r).trim()).filter(Boolean))] : [];
+    if (!refs.length || refs.length > 50) return json({ error: "day_by_day_refs needs 1 to 50 booking refs" }, 400);
+    try {
+      return json({ ok: true, dry, dayByDays: await sendDayByDays(sb, refs, dry) });
+    } catch (e) {
+      return json({ error: e instanceof Error ? e.message : String(e) }, 500);
+    }
+  }
   const headsUps = await sendHeadsUps(sb, dry);
 
   const { data: rows, error } = await sb
     .from("bookings")
     .select(
-      "id,stripe_session_id,lead_email,lead_name,group_size,balance_amount,balance_status,booking_ref,reminder_7d_sent_at,departure_id,departures!inner(departure_date,status,trips(slug,days))",
+      "id,stripe_session_id,lead_email,lead_name,group_size,balance_amount,balance_status,booking_ref,created_at,reminder_7d_sent_at,departure_id,departures!inner(departure_date,status,trips(slug,days))",
     )
     .eq("spot_number", 1)
     .eq("status", "Confirmed")
@@ -171,8 +237,10 @@ Deno.serve(async (req) => {
     const balancePaid = row.balance_status === "charged" || row.balance_status === "not_required";
     const today = new Date().toISOString().slice(0, 10);
     const daysToGo = Math.round((Date.parse(depDate + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86_400_000);
+    const bookedAt = new Date((row.created_at as string | null) ?? "");
+    const itineraryHtml = await loadGuestItinerary(sb, tripSlug, depDate, isNaN(bookedAt.getTime()) ? new Date() : bookedAt);
     if (dry) {
-      results.push({ session: row.stripe_session_id, to: row.lead_email, trip: tripName, departure: depDate, kind: balancePaid ? "countdown" : "reminder", result: "would send" });
+      results.push({ session: row.stripe_session_id, to: row.lead_email, trip: tripName, departure: depDate, kind: balancePaid ? "countdown" : "reminder", day_by_day: itineraryHtml !== "", result: "would send" });
       continue;
     }
 
@@ -186,6 +254,7 @@ Deno.serve(async (req) => {
         bookingRef,
         finalDetailsHtml: details.finalDetailsHtml,
         whatsappUrl: details.whatsappUrl,
+        itineraryHtml,
       });
       await sendEmail({ to: row.lead_email as string, subject, html, templateName: "trip_countdown_7d" }).catch((e) =>
         console.warn("countdown email failed", e),
@@ -207,6 +276,7 @@ Deno.serve(async (req) => {
         bookingRef,
         finalDetailsHtml: details.finalDetailsHtml,
         whatsappUrl: details.whatsappUrl,
+        itineraryHtml,
       });
       await sendEmail({ to: row.lead_email as string, subject, html, templateName: "balance_reminder_7d" }).catch((e) =>
         console.warn("balance-reminder email failed", e),

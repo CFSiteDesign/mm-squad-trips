@@ -19,7 +19,7 @@ import {
   squadMilestoneEmail,
   bookingNotSavedOpsEmail,
 } from "../_shared/email.ts";
-import { loadItineraryBlock } from "../_shared/itinerary.ts";
+import { loadBookingItineraries } from "../_shared/itinerary.ts";
 import { departureHeadsUp } from "../_shared/departure-notes.ts";
 import { BOOKING_NOT_SAVED_TEMPLATE, isDuplicateSave } from "../_shared/booking-save.ts";
 import { triggerCommissionPush } from "../_shared/push-commission.ts";
@@ -593,6 +593,7 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
       const country = countryForSlug(m.trip_slug as string) || "your trip";
       const firstName = ((m.lead_name as string) || "").split(" ")[0] || "traveler";
       const isSoloLead = m.lead_solo === "true"; // labels the ops email only
+      const itinerary = await loadBookingItineraries(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000));
       {
         // No minimum (8 Oct 2026): every booking is confirmed now, crews included.
         const balanceTotal = Math.max(0, fullDue - amountPaidTotal);
@@ -614,6 +615,7 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
           nothingChargedToday: session.mode === "setup",
           creatorCode: m.creator_code || null,
           headsUp: departureHeadsUp(m.trip_slug as string, m.departure_date as string),
+          itineraryHtml: itinerary.guest,
         });
         sendEmail({ to: m.lead_email as string, subject, html, templateName: "booking_confirmed" }).catch((e) => console.warn("solo-confirmation email failed", e));
         // Kept as the "told they are confirmed" stamp.
@@ -636,7 +638,7 @@ async function writeBookings(session: Stripe.Checkout.Session, progress: { saved
           discountCode: (m.discount_code as string) || undefined,
           bookingType: isSoloLead || groupSize === 1 ? "solo" : "group",
           travellerMode: m.traveller_mode === "independent" || m.traveller_mode === "crew" ? m.traveller_mode : undefined,
-          itineraryHtml: await loadItineraryBlock(sb, m.trip_slug as string, (m.departure_date as string) || "", new Date(session.created * 1000)),
+          itineraryHtml: itinerary.team,
         });
         const cc = opsCcForTrip(m.trip_name as string | null, m.trip_slug as string | null);
         sendEmail({ to: OPS_NOTIFY_EMAILS, cc: cc.length ? cc : undefined, subject: ops.subject, html: ops.html, templateName: "booking_ops_notification" }).catch((e) =>

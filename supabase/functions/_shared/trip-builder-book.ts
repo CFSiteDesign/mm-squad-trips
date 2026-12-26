@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { cancelBookingValues } from "./booking-cancel.ts";
 import { bookingConfirmedEmail, bookingOpsNotificationEmail, countryForSlug, OPS_NOTIFY_EMAILS, opsCcForTrip, sendEmail, tripCountdownEmail } from "./email.ts";
-import { loadItineraryBlock } from "./itinerary.ts";
+import { loadBookingItineraries } from "./itinerary.ts";
 import { departureHeadsUp } from "./departure-notes.ts";
 import { tripCountryFromSlug, tripFinalDetails } from "./trip-details.ts";
 import { guestTripUrl, readSummary, signGuestKey, type Stop, type Summary } from "./trip-builder-crew.ts";
@@ -117,11 +117,12 @@ export async function syncAllInBookings(sb: SupabaseClient, row: Row): Promise<A
       if (error) { say(`Couldn't add it: ${error.message}`); continue; }
       results.push({ key, name: s.name, added: true });
 
+      const itinerary = await loadBookingItineraries(sb, slug, s.from, new Date());
       const ops = bookingOpsNotificationEmail({
         leadName: String(row.name ?? "Unknown"), leadEmail: guest ?? "", leadPhone: (row.whatsapp as string | null) ?? undefined,
         tripName: `${s.name} (trip builder ${ref})`, departureDate: s.from, spots: people, amount: `$${(paid[i] * people).toFixed(2)} USD through the trip builder`,
         bookingRef: ref, bookingType: people === 1 ? "solo" : "group",
-        itineraryHtml: await loadItineraryBlock(sb, slug, s.from, new Date()),
+        itineraryHtml: itinerary.team,
       });
       const cc = opsCcForTrip(s.name, slug);
       await sendEmail({ to: OPS_NOTIFY_EMAILS, cc: cc.length ? cc : undefined, subject: ops.subject, html: ops.html, templateName: "booking_ops_notification" }).catch((e) => console.warn("trip builder ALL IN ops email failed", e));
@@ -132,6 +133,7 @@ export async function syncAllInBookings(sb: SupabaseClient, row: Row): Promise<A
           ref, slug, sessionId, guest, start: s.from, people, owed,
           firstName: String(row.name ?? "").trim().split(" ")[0] || "traveler",
           tripName: String(trip.name ?? s.name), tripDays: Number(trip.days) || 0,
+          itineraryHtml: itinerary.guest,
         });
       }
     } catch (e) {
@@ -161,7 +163,7 @@ const usDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(
  * Only called when the booking is first added. Never throws: the booking is already in.
  */
 async function sendGuestAllInEmails(sb: SupabaseClient, a: {
-  ref: string; slug: string; sessionId: string; guest: string; start: string; people: number; owed: boolean; firstName: string; tripName: string; tripDays: number;
+  ref: string; slug: string; sessionId: string; guest: string; start: string; people: number; owed: boolean; firstName: string; tripName: string; tripDays: number; itineraryHtml: string;
 }) {
   const stamp: Record<string, string> = {};
   try {
@@ -171,6 +173,7 @@ async function sendGuestAllInEmails(sb: SupabaseClient, a: {
       // Their trip builder page: the ALL IN "view booking" page looks the booking up in Stripe, which a trip builder booking isn't.
       bookingUrl: guestTripUrl(null, a.ref, await signGuestKey(a.ref).catch(() => undefined)),
       hasBalance: a.owed, tripBuilderRef: a.ref, headsUp: departureHeadsUp(a.slug, a.start),
+      itineraryHtml: a.itineraryHtml,
     });
     await sendEmail({ to: a.guest, subject: confirmed.subject, html: confirmed.html, templateName: "booking_confirmed" });
     stamp.trip_confirmed_notified_at = new Date().toISOString();
@@ -187,6 +190,7 @@ async function sendGuestAllInEmails(sb: SupabaseClient, a: {
       const countdown = tripCountdownEmail({
         firstName: a.firstName, tripCountry: tripCountryFromSlug(a.slug), tripName: a.tripDays && country ? `${a.tripDays}-day ${country}` : country || "your trip",
         departureDate: usDate(a.start), daysToGo, bookingRef: a.ref, finalDetailsHtml: details.finalDetailsHtml, whatsappUrl: details.whatsappUrl,
+        itineraryHtml: a.itineraryHtml,
       });
       await sendEmail({ to: a.guest, subject: countdown.subject, html: countdown.html, templateName: "trip_countdown_7d" });
       stamp.reminder_7d_sent_at = new Date().toISOString();
