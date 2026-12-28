@@ -111,6 +111,14 @@ export function BookingItineraryDialog({ booking, names, onClose }: {
                         <strong>Day {i + 1}</strong>
                         {date ? <> · <strong>{date}</strong></> : null} · {d.title}
                       </div>
+                      {d.meet?.length ? (
+                        <ul className="bg-mm-black px-3 py-2 text-sm text-white">
+                          {d.meet.map((m, j) => (
+                            <li key={j}><strong className="text-mm-lime">Meet {m.time}</strong> · <strong>{m.place}</strong>{m.what ? ` · ${m.what}` : ""}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {d.meet_todo ? <p className="bg-mm-orange px-3 py-1.5 text-sm"><strong>Meet time to confirm:</strong> {d.meet_todo}</p> : null}
                       <div className="px-3 py-2 text-sm">
                         {d.plan ? <p className="mb-1.5">{d.plan}</p> : null}
                         <dl className="grid grid-cols-[72px_1fr] gap-x-2 gap-y-0.5">

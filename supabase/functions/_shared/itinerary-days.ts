@@ -5,7 +5,10 @@
 
 /** `note` is for the team only. `guest` is what the guest reads instead of `text`; false keeps the line out of their email. */
 export type ItineraryItem = { kind: string; text: string; note?: string; guest?: string | false };
-export type ItineraryDay = { title: string; plan?: string; items: ItineraryItem[] };
+/** Where to be and when, called out at the top of the day (Kyle, 27 Dec 2026). */
+export type MeetPoint = { time: string; place: string; what?: string };
+/** `meet_todo` is a meet time nobody has confirmed yet: the team sees it, the guest never does. */
+export type ItineraryDay = { title: string; plan?: string; items: ItineraryItem[]; meet?: MeetPoint[]; meet_todo?: string };
 export type TripItinerary = { edition: string; booked_before: string | null; source: string; start_weekday: number; days: ItineraryDay[] };
 
 export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -69,6 +72,8 @@ export function itineraryText(it: TripItinerary | null, departureDate: string, h
   const days = it.days.map((day, i) => {
     const date = dayDate(departureDate, i + 1);
     const lines = [`*Day ${i + 1}${date ? ` · ${date}` : ""} · ${oneLine(day.title)}*`];
+    for (const m of day.meet ?? []) lines.push(`*Meet ${oneLine(m.time)}* · ${oneLine(m.place)}${m.what ? ` · ${oneLine(m.what)}` : ""}`);
+    if (day.meet_todo) lines.push(`*Meet time to confirm:* ${oneLine(day.meet_todo)}`);
     if (day.plan) lines.push(oneLine(day.plan));
     for (const x of day.items) lines.push(`- ${kindLabel(x.kind)}: ${oneLine(x.text)}${x.note ? ` (${oneLine(x.note)})` : ""}`);
     return lines.join("\n");
@@ -80,6 +85,16 @@ const oneLine = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** The day's meet times as one black row under the day's heading, for the guest's emails and the team's. "" when there are none. */
+export function meetRow(day: ItineraryDay): string {
+  const lines = (day.meet ?? []).filter((m) => oneLine(m.time) && oneLine(m.place)).map((m) =>
+    `<tr><td width="92" style="padding:3px 10px 3px 0;vertical-align:top;font-size:16px;line-height:1.3;font-weight:900;color:#ccff01;white-space:nowrap">${esc(oneLine(m.time))}</td><td style="padding:3px 0;vertical-align:top;font-size:14px;line-height:1.4;color:#ffffff"><strong style="color:#ffffff">${esc(oneLine(m.place))}</strong>${
+      m.what ? `<br>${esc(oneLine(m.what))}` : ""}</td></tr>`).join("");
+  return lines
+    ? `<tr><td bgcolor="#0a0a0a" style="padding:10px 12px;background:#0a0a0a;border:1px solid #0a0a0a;color:#ffffff"><div style="margin:0 0 4px 0;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:#ffffff">Meet</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table></td></tr>`
+    : "";
+}
 
 /**
  * What a guest reads for one line of a day, or null to leave it out. The sheets are written for the team, so this only lets
@@ -107,7 +122,7 @@ export function guestItineraryBlock(it: TripItinerary | null, departureDate: str
       return text === null ? "" : `<tr><td width="76" style="padding:2px 8px 2px 0;vertical-align:top;font-size:12px;line-height:1.6;font-weight:700;color:#555">${esc(kindLabel(x.kind))}</td><td style="padding:2px 0;vertical-align:top;font-size:14px;line-height:1.45;color:#0a0a0a">${esc(text)}</td></tr>`;
     }).join("");
     return `<tr><td style="padding:8px 12px;background:#ccff01;border:1px solid #0a0a0a;color:#0a0a0a"><strong>Day ${i + 1} · ${dayDate(departureDate, i + 1)}</strong><br>${esc(day.title)}</td></tr>
-<tr><td style="padding:10px 12px;border:1px solid #0a0a0a">${
+${meetRow(day)}<tr><td style="padding:10px 12px;border:1px solid #0a0a0a">${
       day.plan ? `<div style="margin:0 0 ${lines ? 8 : 0}px 0">${esc(day.plan)}</div>` : ""
     }${lines ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table>` : ""}</td></tr>`;
   }).join("\n");

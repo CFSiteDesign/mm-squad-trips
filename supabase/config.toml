@@ -85,3 +85,7 @@ verify_jwt = false
 
 [functions.ops-health]
 verify_jwt = false
+
+# The 1x1 picture in guest emails that records an open. Loaded by email apps, so there's no login.
+[functions.email-open]
+verify_jwt = false

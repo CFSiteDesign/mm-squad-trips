@@ -15,6 +15,9 @@ const when = (v: unknown) => {
   return isNaN(d.getTime()) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
+/** Only the guest itinerary emails record opens (28 Dec 2026); the rest stay blank. */
+const opened = (r: Row) => (r.opened_at ? when(r.opened_at) : r.open_token ? "Not yet" : "");
+
 const STATUS_STYLE: Record<string, string> = {
   sent: "bg-mm-lime text-mm-black",
   failed: "bg-red-600 text-white",
@@ -48,7 +51,7 @@ export function EmailLogPanel({ refreshKey }: { refreshKey?: number }) {
   }, [rows, search, status]);
 
   function exportCsv() {
-    const cols = ["created_at", "template_name", "recipient_email", "cc", "subject", "status", "error_message", "provider_message_id"];
+    const cols = ["created_at", "template_name", "recipient_email", "cc", "subject", "status", "error_message", "provider_message_id", "opened_at"];
     const lines = [cols.join(",")];
     for (const r of shown) lines.push(cols.map((c) => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","));
     const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
@@ -84,13 +87,14 @@ export function EmailLogPanel({ refreshKey }: { refreshKey?: number }) {
               <th className={th}>CC</th>
               <th className={th}>SUBJECT</th>
               <th className={th}>STATUS</th>
+              <th className={th}>OPENED</th>
             </tr>
           </thead>
           <tbody>
             {loading && rows.length === 0 ? (
-              <tr><td colSpan={6} className="p-6 text-center text-mm-black/60">Loading…</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-mm-black/60">Loading…</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={6} className="p-6 text-center text-mm-black/60">No emails.</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-mm-black/60">No emails.</td></tr>
             ) : shown.map((r) => (
               <tr
                 key={String(r.id)}
@@ -109,6 +113,7 @@ export function EmailLogPanel({ refreshKey }: { refreshKey?: number }) {
                 <td className="px-3 py-2">
                   <span className={`rounded-sm px-1.5 py-0.5 font-sticker text-[9px] tracking-[0.1em] ${STATUS_STYLE[String(r.status)] ?? "bg-mm-bone"}`}>{String(r.status ?? "").toUpperCase()}</span>
                 </td>
+                <td className="whitespace-nowrap px-3 py-2">{opened(r)}</td>
               </tr>
             ))}
           </tbody>
@@ -142,6 +147,7 @@ function EmailDialog({ row, onClose }: { row: Row; onClose: () => void }) {
     ["CC", String(row.cc ?? "")],
     ["Template", String(row.template_name ?? "")],
     ["Status", String(row.status ?? "")],
+    ["Opened", opened(row)],
   ];
   if (row.error_message) meta.push(["Error", String(row.error_message)]);
 

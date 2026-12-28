@@ -91,13 +91,25 @@ function steps(crew: boolean): Step[] {
       messages: [{ label: "Departure manifest", to: TEAM_RECIPIENTS, status: "live", render: () => journeyEmails.manifest(g, 7, g.spots) }],
     },
     {
+      when: "14 to 8 days before",
+      title: "Day by day",
+      condition: "Every day of the trip with where and when to meet, plus the app links. Sent once more after 2 days if it wasn't opened.",
+      messages: [{ label: "Day by day", to: "Guest", status: "live", note: "Open a booking's journey to see theirs, with the days filled in.", render: () => journeyEmails.dayByDay(g) }],
+    },
+    {
       when: "6 to 4 days before",
       title: "Final details",
-      condition: "Meeting point, free pre-trip night, Day 1, packing, WhatsApp group.",
+      condition: "Meeting point, free pre-trip night, Day 1, packing, WhatsApp group. Sent once more after 2 days if it wasn't opened.",
       messages: [
         { label: "Final details (balance paid)", to: "Guest", status: "live", note: "The guest's full day-by-day is at the bottom of this one. Open a booking's journey to see theirs.", render: () => journeyEmails.finalPaid(g) },
         { label: "Final details + pay link (charge failed)", to: "Guest", status: "live", note: "The guest's full day-by-day is at the bottom of this one. Open a booking's journey to see theirs.", render: () => journeyEmails.finalPayLink(g) },
       ],
+    },
+    {
+      when: "The day before",
+      title: "Starts tomorrow",
+      condition: "The full plan again, Day 1 first, with where and when to meet.",
+      messages: [{ label: "Tomorrow: the plan and where to meet", to: "Guest", status: "live", note: "Open a booking's journey to see theirs, with the days filled in.", render: () => journeyEmails.tomorrow(g) }],
     },
     {
       when: "Through the trip",

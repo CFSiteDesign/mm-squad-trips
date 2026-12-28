@@ -78,6 +78,14 @@ export const journeyEmails = {
         type: g.crew ? "With a crew" : "Independent", payment: g.hasBalance ? "Deposit paid" : "Paid in full", members: "",
       }],
     }),
+  dayByDay: async (g: GuestEmailData): Promise<RenderedEmail> =>
+    (await email()).dayByDayEmail({
+      firstName: g.first, tripCountry: g.country, tripName: g.shortTrip, departureDate: g.date, bookingRef: g.ref, itineraryHtml: g.itineraryHtml ?? "",
+    }),
+  tomorrow: async (g: GuestEmailData): Promise<RenderedEmail> =>
+    (await email()).tripTomorrowEmail({
+      firstName: g.first, tripCountry: g.country, tripName: g.shortTrip, departureDate: g.date, bookingRef: g.ref, itineraryHtml: g.itineraryHtml ?? "",
+    }),
   finalPaid: async (g: GuestEmailData, daysToGo = 6): Promise<RenderedEmail> => {
     const d = (await details()).tripFinalDetails(g.slug);
     return (await email()).tripCountdownEmail({

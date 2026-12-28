@@ -30,7 +30,7 @@ const TABLES = new Set([
 ]);
 const READ_ONLY_TABLES = new Set(["bookings", "email_send_log"]);
 // The email log lists without the email itself; "email-get" fetches one when it's opened.
-const EMAIL_LOG_COLS = "id,created_at,template_name,recipient_email,cc,subject,status,provider_message_id,error_message,metadata";
+const EMAIL_LOG_COLS = "id,created_at,template_name,recipient_email,cc,subject,status,provider_message_id,error_message,metadata,open_token,opened_at";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 

@@ -7,6 +7,9 @@ import { SALE_TERMS_URL } from "./black-friday.ts";
 export const EMAIL_FROM = "ALL IN - Mad Monkey <hello@all.in.trips.madmonkeyhostels.com>";
 export const EMAIL_REPLY_TO = "cs@madmonkeyhostels.com";
 export const APP_URL = "https://madmonkeyhostels.com/all-in-trips";
+/** The Mad Monkey app, where a guest who signs in with their booking email sees their trip (Kyle, 28 Dec 2026). */
+export const APP_STORE_URL = "https://apps.apple.com/app/id1606681928";
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.madmonkey.madmonkey";
 export const SQUAD_LOGIN_URL = `${APP_URL}/squad-leader/login`;
 export const SQUAD_DASHBOARD_PATH = "/squad-leader/dashboard";
 
@@ -57,6 +60,8 @@ type SendArgs = {
   cc?: string | string[];
   templateName?: string;
   metadata?: Record<string, unknown>;
+  /** Adds the 1x1 picture that records an open (function email-open). The saved copy is without it, so opening it in admin never counts. */
+  trackOpens?: boolean;
 };
 
 async function logEmailSend(row: {
@@ -70,6 +75,7 @@ async function logEmailSend(row: {
   metadata: Record<string, unknown> | null;
   /** The email as sent, so admin can open it (19 Dec 2026). */
   html?: string | null;
+  open_token?: string;
 }): Promise<void> {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -86,9 +92,9 @@ async function logEmailSend(row: {
   });
   try {
     const res = await post(row);
-    // Before the html column exists the insert is refused: keep the log line, drop the copy.
-    if (!res.ok && row.html != null) {
-      const { html: _drop, ...rest } = row;
+    // Before the html or open_token column exists the insert is refused: keep the log line, drop the extras.
+    if (!res.ok && (row.html != null || row.open_token)) {
+      const { html: _drop, open_token: _token, ...rest } = row;
       await post(rest);
     }
   } catch (e) {
@@ -96,7 +102,8 @@ async function logEmailSend(row: {
   }
 }
 
-export async function sendEmail({ to, subject, html, replyTo, cc, templateName, metadata }: SendArgs): Promise<void> {
+/** Never throws: every outcome is in email_send_log. True only when Resend took the email. */
+export async function sendEmail({ to, subject, html, replyTo, cc, templateName, metadata, trackOpens }: SendArgs): Promise<boolean> {
   const recipients = Array.isArray(to) ? to : [to];
   const ccList = cc ? (Array.isArray(cc) ? cc : [cc]) : undefined;
   const recipientLog = recipients.join(", ");
@@ -111,8 +118,13 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
       status: "skipped", provider_message_id: null,
       error_message: "RESEND_API_KEY not set", metadata: metadata ?? null, html,
     });
-    return;
+    return false;
   }
+  const functionsUrl = Deno.env.get("SUPABASE_URL");
+  const openToken = trackOpens && functionsUrl ? crypto.randomUUID() : undefined;
+  const outgoing = openToken
+    ? html.replace("</body>", () => `<img src="${functionsUrl}/functions/v1/email-open?t=${openToken}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px"></body>`)
+    : html;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -124,7 +136,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
         from: EMAIL_FROM,
         to: recipients,
         subject,
-        html,
+        html: outgoing,
         reply_to: replyTo ?? EMAIL_REPLY_TO,
         ...(ccList && ccList.length ? { cc: ccList } : {}),
       }),
@@ -138,7 +150,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
         error_message: `HTTP ${res.status}: ${body.slice(0, 500)}`,
         metadata: metadata ?? null, html,
       });
-      return;
+      return false;
     }
     let providerId: string | null = null;
     try {
@@ -148,8 +160,9 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
     await logEmailSend({
       template_name: tpl, recipient_email: recipientLog, cc: ccLog, subject,
       status: "sent", provider_message_id: providerId,
-      error_message: null, metadata: metadata ?? null, html,
+      error_message: null, metadata: metadata ?? null, html, ...(openToken ? { open_token: openToken } : {}),
     });
+    return true;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Resend send threw", msg);
@@ -158,6 +171,7 @@ export async function sendEmail({ to, subject, html, replyTo, cc, templateName, 
       status: "failed", provider_message_id: null,
       error_message: msg, metadata: metadata ?? null, html,
     });
+    return false;
   }
 }
 
@@ -212,9 +226,23 @@ export const ITINERARY_NOTE =
 // Where the guest's day-by-day sits in their emails (Kyle, 24 Dec 2026): last, so paying and the final details stay on top.
 const DAY_BY_DAY_BELOW = "Your full day by day is at the bottom of this email.";
 
-/** The day-by-day with Kyle's note under it, for the pre-departure emails (the confirmation already has the note). */
+/** "It's in the app too", above the day-by-day in every guest email that has one (Kyle, 28 Dec 2026). */
+export function appBox(): string {
+  const button = (url: string, label: string) =>
+    `<a href="${url}" style="display:inline-block;margin:0 8px 8px 0;background:#0a0a0a;color:#ccff01;font-size:13px;font-weight:900;text-transform:uppercase;padding:12px 16px;border:2px solid #0a0a0a;text-decoration:none">${label}</a>`;
+  return `<tr><td style="padding:0 24px 20px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #0a0a0a"><tr><td bgcolor="#ccff01" style="padding:16px;background:#ccff01;color:#0a0a0a">
+<div style="margin:0 0 6px 0;font-size:18px;line-height:1.2;font-weight:900;text-transform:uppercase;color:#0a0a0a">📱 Get your trip in the app</div>
+<p style="margin:0 0 12px 0;font-size:14px;line-height:1.5;color:#0a0a0a">Download the Mad Monkey app and <strong style="color:#0a0a0a">sign in with the email address we sent this to</strong>. Your day by day and your meet times are in there, ready for every morning of the trip.</p>
+<div>${button(APP_STORE_URL, "App Store")}${button(PLAY_STORE_URL, "Google Play")}</div>
+</td></tr></table></td></tr>`;
+}
+
+/** The app box, then the day-by-day. "" when there's no day-by-day: the app wouldn't have one either. */
+const appAndDays = (itineraryHtml?: string) => (itineraryHtml ? `${appBox()}\n${itineraryHtml}` : "");
+
+/** The same with Kyle's note under it, for the pre-departure emails (the confirmation already has the note). */
 const dayByDayWithNote = (itineraryHtml?: string) =>
-  itineraryHtml ? `${itineraryHtml}\n<tr><td style="padding:0 24px 20px 24px;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</td></tr>` : "";
+  itineraryHtml ? `${appAndDays(itineraryHtml)}\n<tr><td style="padding:0 24px 20px 24px;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</td></tr>` : "";
 
 /** Creator-code perks block — prize draw + 2 free Loyalty nights (3-month validity). */
 export function creatorPerksBlock(creatorCode?: string | null): string {
@@ -295,7 +323,7 @@ ${balanceBlock}
   ).replace("{{creatorPerks}}", creatorPerksBlock(v.creatorCode));
   return {
     subject: `You're confirmed ✅ See you in ${v.tripCountry}!`,
-    html: shell("You're confirmed", inner + (v.itineraryHtml ?? "")),
+    html: shell("You're confirmed", inner + appAndDays(v.itineraryHtml)),
   };
 }
 
@@ -314,6 +342,13 @@ function whatsappBox(url: string): string {
 <a href="${escapeHtml(url)}" style="display:inline-block;background:#25d366;color:#ffffff;font-weight:900;text-transform:uppercase;padding:10px 16px;border:2px solid #0a0a0a;text-decoration:none">Open WhatsApp</a>
 </div>`;
 }
+
+/** The yellow "still to pay" box, with the pay link. */
+const balanceBox = (amount: string, url: string, why: string) => `<div style="margin:18px 0;padding:16px;border:2px solid #0a0a0a;background:#ffc000">
+<div style="font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px">💳 Balance still outstanding</div>
+<p style="margin:0 0 12px 0;font-size:14px;line-height:1.5">${why.replace("%%", `<strong>${escapeHtml(amount)}</strong>`)}</p>
+<p style="margin:0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0a0a0a;color:#ccff01;font-weight:900;text-transform:uppercase;padding:12px 18px;border:2px solid #0a0a0a;text-decoration:none">Pay balance</a></p>
+</div>`;
 
 const daysLabel = (n: number) => (n === 1 ? "1 day" : `${n} days`);
 
@@ -440,7 +475,7 @@ export function dayByDayEmail(v: {
 </td></tr>
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
-<p style="margin:0 0 12px 0">Your <strong>{{tripName}}</strong> trip starts on <strong>{{departureDate}}</strong>. Here's the full plan, day by day, so keep this one handy.</p>
+<p style="margin:0 0 12px 0">Your <strong>{{tripName}}</strong> trip starts on <strong>{{departureDate}}</strong>. Here's the full plan, day by day, so keep this one handy. The black boxes are where to meet and when.</p>
 <p style="margin:0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong></p>
 </td></tr>`,
     { firstName: v.firstName, tripCountry: v.tripCountry, tripName: v.tripName, departureDate: v.departureDate, bookingRef: v.bookingRef },
@@ -448,6 +483,35 @@ export function dayByDayEmail(v: {
   return {
     subject: `Your ${v.tripCountry} day by day 🗓️`,
     html: shell("Your day by day", inner + dayByDayWithNote(v.itineraryHtml)),
+  };
+}
+
+// The evening before Day 1 (send-departure-reminders; Kyle, 28 Dec 2026).
+export function tripTomorrowEmail(v: {
+  firstName: string;
+  tripCountry: string;
+  tripName: string;
+  departureDate: string;
+  bookingRef: string;
+  itineraryHtml: string;
+  /** Only when something is still owed. */
+  owed?: { amount: string; payUrl: string } | null;
+}): { subject: string; html: string } {
+  const inner = render(
+    `<tr><td style="padding:16px 24px 8px 24px">
+<h1 style="margin:0;font-size:28px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em">{{tripCountry}} starts tomorrow 🎒</h1>
+</td></tr>
+<tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 12px 0">Hey {{firstName}},</p>
+<p style="margin:0 0 12px 0">Your <strong>{{tripName}}</strong> trip starts tomorrow, <strong>{{departureDate}}</strong>. Here's your full plan again, Day 1 first. The black boxes are where to meet and when.</p>
+%%OWED%%
+<p style="margin:0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong></p>
+</td></tr>`,
+    { firstName: v.firstName, tripCountry: v.tripCountry, tripName: v.tripName, departureDate: v.departureDate, bookingRef: v.bookingRef },
+  ).replace("%%OWED%%", () => (v.owed ? balanceBox(v.owed.amount, v.owed.payUrl, "You still have %% to pay on this trip. Pay it here:") : ""));
+  return {
+    subject: `Tomorrow: ${v.tripCountry} 🎒 Your plan and where to meet`,
+    html: shell("Your trip starts tomorrow", inner + dayByDayWithNote(v.itineraryHtml)),
   };
 }
 

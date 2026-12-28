@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { dayDate, itineraryBlock, loadBookingItineraries, loadGuestItinerary, loadTeamItineraryBlocks, pickItinerary, teamItineraryBlocks, type TripItinerary } from "./itinerary.ts";
-import { guestItineraryBlock, guestLine } from "./itinerary-days.ts";
-import { balanceReminderEmail, bookingConfirmedEmail, bookingOpsNotificationEmail, dayByDayEmail, departureTeamReminderEmail, ITINERARY_NOTE, tripCountdownEmail } from "./email.ts";
+import { guestItineraryBlock, guestLine, itineraryText } from "./itinerary-days.ts";
+import { APP_STORE_URL, balanceReminderEmail, bookingConfirmedEmail, bookingOpsNotificationEmail, dayByDayEmail, departureTeamReminderEmail, ITINERARY_NOTE, PLAY_STORE_URL, tripCountdownEmail, tripTomorrowEmail } from "./email.ts";
 
 const now: TripItinerary = {
   edition: "", booked_before: null, source: "NEW SHEET", start_weekday: 4,
@@ -172,7 +172,10 @@ Deno.test("the three guest emails carry it once, with Kyle's note, and read as b
     assertEquals(html.split(ITINERARY_NOTE).length, 2);
     assertStringIncludes(html, "at the bottom of this email");
     assert(html.indexOf("Booking ref") < html.indexOf("Your day by day</h2>"));
-    for (const without of [make({}), make({ itineraryHtml: "" })]) assert(!without.includes("day by day") && !without.includes("undefined"));
+    // Kyle, 28 Dec 2026: every email with the itinerary says it's in the app too, above the days.
+    for (const url of [APP_STORE_URL, PLAY_STORE_URL]) assertEquals(html.split(url).length, 2);
+    assert(html.indexOf(APP_STORE_URL) < html.indexOf("Your day by day</h2>"));
+    for (const without of [make({}), make({ itineraryHtml: "" })]) assert(!without.includes("day by day") && !without.includes("undefined") && !without.includes(APP_STORE_URL));
   }
 });
 
@@ -181,4 +184,39 @@ Deno.test("the day-by-day on its own has the trip, the days and Kyle's note, and
   assertStringIncludes(subject, "Your Cambodia day by day");
   for (const s of ["14-day Cambodia", "Dec 31, 2026", "Day 2 · Fri 1 Jan 2027", ITINERARY_NOTE, "&lt;b&gt;Sam", "R1"]) assertStringIncludes(html, s);
   assert(!html.includes("<b>Sam") && !html.includes("{{") && !html.includes("undefined"));
+});
+
+const meetTrip: TripItinerary = {
+  ...now,
+  days: [
+    { ...now.days[0], meet: [{ time: "6:15 PM", place: "Hostel bar <1>", what: "Family dinner" }, { time: "9:00 PM", place: "Lobby" }], },
+    { ...now.days[1], meet_todo: "Two times in the sheet" },
+  ],
+};
+
+Deno.test("meet times are called out at the top of the day, for the guest and the team", () => {
+  for (const html of [guestItineraryBlock(meetTrip, "2026-12-31"), itineraryBlock(meetTrip, "2026-12-31")]) {
+    assertEquals(html.split(">Meet</div>").length, 2);
+    for (const s of ["6:15 PM", "Hostel bar &lt;1&gt;", "Family dinner", "9:00 PM", "Lobby"]) assertStringIncludes(html, s);
+    assert(html.indexOf("6:15 PM") > html.indexOf("Welcome") && html.indexOf("6:15 PM") < html.indexOf("Dinner with the crew."));
+    assert(!html.includes("undefined"));
+  }
+});
+
+Deno.test("a meet time nobody has confirmed is for the team only", () => {
+  assertStringIncludes(itineraryBlock(meetTrip, "2026-12-31"), "Two times in the sheet");
+  assertStringIncludes(itineraryText(meetTrip, "2026-12-31"), "*Meet time to confirm:* Two times in the sheet");
+  assertStringIncludes(itineraryText(meetTrip, "2026-12-31"), "*Meet 6:15 PM* · Hostel bar <1> · Family dinner");
+  const guest = guestItineraryBlock(meetTrip, "2026-12-31");
+  assert(!guest.includes("Two times") && !guest.toLowerCase().includes("to confirm"));
+});
+
+Deno.test("the evening-before email has the plan, and the pay link only when something is owed", () => {
+  const v = { firstName: "Sam", tripCountry: "Cambodia", tripName: "14-day Cambodia", departureDate: "Dec 31, 2026", bookingRef: "R1", itineraryHtml: guestItineraryBlock(meetTrip, "2026-12-31") };
+  const paid = tripTomorrowEmail(v);
+  assertStringIncludes(paid.subject, "Tomorrow: Cambodia");
+  for (const s of ["6:15 PM", APP_STORE_URL, ITINERARY_NOTE, "R1"]) assertStringIncludes(paid.html, s);
+  assert(!paid.html.includes("%%") && !paid.html.includes("{{") && !paid.html.includes("Pay balance"));
+  const owes = tripTomorrowEmail({ ...v, owed: { amount: "$601.00 USD", payUrl: "https://example.com/pay?a=1&b=2" } }).html;
+  for (const s of ["$601.00 USD", "https://example.com/pay?a=1&amp;b=2", "Pay balance"]) assertStringIncludes(owes, s);
 });

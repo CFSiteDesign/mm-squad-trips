@@ -74,6 +74,11 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
   const email = str(lead.lead_email).toLowerCase();
   const mine = data.emails.filter((e) => str(e.recipient_email).toLowerCase().includes(email) && email);
   const sent = (templates: string[]) => mine.find((e) => templates.includes(str(e.template_name)));
+  /** A sent email opens as it was sent, when admin kept a copy; otherwise today's template, filled in. */
+  const asSent = (e: Row | undefined, make: () => Promise<RenderedEmail>) => async (): Promise<RenderedEmail> => {
+    const html = e ? (await adminApi.emailBody(str(e.id)).catch(() => null))?.html : null;
+    return html ? { subject: str(e?.subject), html } : make();
+  };
   const logged = (e: Row | undefined, fallback: string): Pick<Item, "state" | "detail"> =>
     e ? { state: str(e.status) === "failed" ? "failed" : "done", detail: `${str(e.status) === "failed" ? "Failed" : "Sent"} ${when(str(e.created_at))}${e.error_message ? `: ${str(e.error_message)}` : ""}` }
       : { state: "info", detail: fallback };
@@ -108,7 +113,7 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
       when: "At booking",
       date: when(str(lead.created_at)),
       items: [
-        { label: "Booking confirmed", to: "Guest", ...logged(confirmedLog, "Not in the email log (older or admin-added booking)"), render: async () => journeyEmails.confirmation(await withDays(str(confirmedLog?.created_at) || str(lead.created_at))) },
+        { label: "Booking confirmed", to: "Guest", ...logged(confirmedLog, "Not in the email log (older or admin-added booking)"), render: asSent(confirmedLog, async () => journeyEmails.confirmation(await withDays(str(confirmedLog?.created_at) || str(lead.created_at)))) },
         { label: "New booking alert", to: OPS_RECIPIENTS, ...logged(opsLog, "Not found in the email log"), render: () => journeyEmails.opsAlert(g) },
         lead.klaviyo_last_error
           ? { label: "Klaviyo", state: "failed", detail: str(lead.klaviyo_last_error) }
@@ -167,6 +172,19 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
   };
   steps.push({ when: "7 days and 1 day before", items: [team("team_reminder_7d_sent_at", 7), team("team_reminder_1d_sent_at", 1)] });
 
+  // The day-by-day on its own and the evening-before email (28 Dec 2026). The timing is in _shared/guest-itinerary-emails.ts.
+  const mailed = (label: string, template: string, make: (g: GuestEmailData) => Promise<RenderedEmail>, due: string, late: string): Item => {
+    const log = sent([template]);
+    return ifCancelled(log
+      ? { label, to: "Guest", ...logged(log, ""), ...(log.opened_at ? { detail: `Sent ${when(str(log.created_at))}, opened` } : {}), render: asSent(log, async () => make(await withDays(""))) }
+      : { label, to: "Guest", state: due ? "upcoming" : "info", detail: due || late, render: async () => make(await withDays("")) });
+  };
+  steps.push({
+    when: "14 to 8 days before",
+    date: depDate ? `${dateLabel(plusDays(depDate, -14))} to ${dateLabel(plusDays(depDate, -8))}` : "",
+    items: [mailed("Day by day", "trip_day_by_day", journeyEmails.dayByDay, daysOut >= 8 ? (daysOut > 14 ? `From ${dateLabel(plusDays(depDate, -14))}` : "Next daily run (14:00 UTC)") : "", "Not sent: booked close to the trip, or before this email started")],
+  });
+
   const finalSent = str(lead.reminder_7d_sent_at);
   const finalLog = sent(["trip_countdown_7d", "balance_reminder_7d"]);
   const payLinkVersion = bs === "failed" || bs === "failed_final";
@@ -175,11 +193,16 @@ export function BookingJourney({ lead, allBookings, onClose }: { lead: Row; allB
     date: depDate ? `${dateLabel(plusDays(depDate, -6))} to ${dateLabel(plusDays(depDate, -4))}` : "",
     items: [ifCancelled(
       finalSent
-        ? { label: "Final details", state: "done", detail: `Sent ${when(finalSent)}`, to: "Guest", render: async () => { const gd = await withDays(finalSent); return finalLog && str(finalLog.template_name) === "balance_reminder_7d" ? journeyEmails.finalPayLink(gd) : journeyEmails.finalPaid(gd); } }
+        ? { label: "Final details", state: "done", detail: `Sent ${when(finalSent)}`, to: "Guest", render: asSent(finalLog, async () => { const gd = await withDays(finalSent); return finalLog && str(finalLog.template_name) === "balance_reminder_7d" ? journeyEmails.finalPayLink(gd) : journeyEmails.finalPaid(gd); }) }
         : daysOut > 4
           ? { label: payLinkVersion ? "Final details + pay link" : "Final details", state: "upcoming", detail: daysOut > 6 ? `Between ${dateLabel(plusDays(depDate, -6))} and ${dateLabel(plusDays(depDate, -4))}` : "Next daily run (14:00 UTC)", to: "Guest", render: async () => { const gd = await withDays(""); return payLinkVersion ? journeyEmails.finalPayLink(gd) : journeyEmails.finalPaid(gd); } }
           : { label: "Final details", state: daysOut < 0 ? "info" : "failed", detail: daysOut < 0 ? "Trip has started" : "Not sent", to: "Guest" },
     )],
+  });
+  steps.push({
+    when: "The day before",
+    date: depDate ? dateLabel(plusDays(depDate, -1)) : "",
+    items: [mailed("Tomorrow: the plan and where to meet", "trip_tomorrow", journeyEmails.tomorrow, daysOut >= 1 ? "14:00 UTC, the day before" : "", "Not sent: the trip started before this email did")],
   });
   steps.push({
     when: "Through the trip",

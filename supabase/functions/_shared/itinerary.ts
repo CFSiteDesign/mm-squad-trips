@@ -5,7 +5,7 @@
 // guestItineraryBlock (itinerary-days.ts) in their confirmation and pre-departure emails, with the notes left out.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-import { dayDate, esc, guestItineraryBlock, kindLabel, offWeekday, pickItinerary, utc, type TripItinerary } from "./itinerary-days.ts";
+import { dayDate, esc, guestItineraryBlock, kindLabel, meetRow, offWeekday, pickItinerary, utc, type TripItinerary } from "./itinerary-days.ts";
 
 // The dates and the pick of the guest's version live in itinerary-days.ts, shared with the admin booking screen.
 export { dayDate, pickItinerary };
@@ -31,7 +31,9 @@ export function itineraryBlock(it: TripItinerary | null, departureDate: string, 
         x.note ? `<br><span style="font-size:12px;color:#555">${esc(x.note)}</span>` : ""}</td></tr>`).join("");
     return `<tr><td style="padding:8px 12px;background:#ccff01;border:1px solid #0a0a0a"><strong>Day ${i + 1}</strong>${
       start ? ` · <strong>${dayDate(departureDate, i + 1)}</strong>` : ""} · ${esc(day.title)}</td></tr>
-<tr><td style="padding:8px 12px 10px 12px;border:1px solid #0a0a0a">${
+${meetRow(day)}${
+      day.meet_todo ? `<tr><td style="padding:8px 12px;border:1px solid #0a0a0a;background:#ff6600;color:#0a0a0a"><strong>Meet time to confirm:</strong> ${esc(day.meet_todo)}</td></tr>` : ""
+    }<tr><td style="padding:8px 12px 10px 12px;border:1px solid #0a0a0a">${
       day.plan ? `<div style="margin:0 0 6px 0">${esc(day.plan)}</div>` : ""
     }<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table></td></tr>`;
   }).join("\n");
