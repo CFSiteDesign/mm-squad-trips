@@ -169,6 +169,7 @@ export type Database = {
           booking_ref: string | null
           booking_type: string | null
           created_at: string
+          day_by_day_sent_at: string | null
           departure_id: string | null
           discount_amount: number | null
           discount_code_id: string | null
@@ -228,6 +229,7 @@ export type Database = {
           booking_ref?: string | null
           booking_type?: string | null
           created_at?: string
+          day_by_day_sent_at?: string | null
           departure_id?: string | null
           discount_amount?: number | null
           discount_code_id?: string | null
@@ -286,6 +288,7 @@ export type Database = {
           booking_ref?: string | null
           booking_type?: string | null
           created_at?: string
+          day_by_day_sent_at?: string | null
           departure_id?: string | null
           discount_amount?: number | null
           discount_code_id?: string | null
@@ -542,6 +545,8 @@ export type Database = {
           html: string | null
           id: string
           metadata: Json | null
+          open_token: string | null
+          opened_at: string | null
           provider_message_id: string | null
           recipient_email: string
           status: string
@@ -556,6 +561,8 @@ export type Database = {
           html?: string | null
           id?: string
           metadata?: Json | null
+          open_token?: string | null
+          opened_at?: string | null
           provider_message_id?: string | null
           recipient_email: string
           status?: string
@@ -569,6 +576,8 @@ export type Database = {
           html?: string | null
           id?: string
           metadata?: Json | null
+          open_token?: string | null
+          opened_at?: string | null
           provider_message_id?: string | null
           recipient_email?: string
           status?: string
