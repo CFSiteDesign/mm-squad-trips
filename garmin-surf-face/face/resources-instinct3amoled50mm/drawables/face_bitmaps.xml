@@ -1,0 +1,23 @@
+<drawables>
+    <bitmap id="IconAoddown" filename="icon_aoddown.png" dithering="none"/>
+    <bitmap id="IconAodup" filename="icon_aodup.png" dithering="none"/>
+    <bitmap id="IconFlame" filename="icon_flame.png" dithering="none"/>
+    <bitmap id="IconHeart" filename="icon_heart.png" dithering="none"/>
+    <bitmap id="IconPhoneoff" filename="icon_phoneoff.png" dithering="none"/>
+    <bitmap id="IconSteps" filename="icon_steps.png" dithering="none"/>
+    <bitmap id="IconSun" filename="icon_sun.png" dithering="none"/>
+    <bitmap id="IconTidedown" filename="icon_tidedown.png" dithering="none"/>
+    <bitmap id="IconTideup" filename="icon_tideup.png" dithering="none"/>
+    <bitmap id="Side0" filename="side_0.png" dithering="none"/>
+    <bitmap id="Side1" filename="side_1.png" dithering="none"/>
+    <bitmap id="Side2" filename="side_2.png" dithering="none"/>
+    <bitmap id="Side3" filename="side_3.png" dithering="none"/>
+    <bitmap id="Side4" filename="side_4.png" dithering="none"/>
+    <bitmap id="Side5" filename="side_5.png" dithering="none"/>
+    <bitmap id="Side6" filename="side_6.png" dithering="none"/>
+    <bitmap id="Side7" filename="side_7.png" dithering="none"/>
+    <bitmap id="Side8" filename="side_8.png" dithering="none"/>
+    <bitmap id="Side9" filename="side_9.png" dithering="none"/>
+    <bitmap id="Side10" filename="side_10.png" dithering="none"/>
+    <bitmap id="Side11" filename="side_11.png" dithering="none"/>
+</drawables>

@@ -1,0 +1,3 @@
+project.manifest = manifest.xml
+# Fonts and bitmaps for each screen live in resources-instinct3amoled50mm/ and
+# resources-instinct3amoled45mm/, which the compiler picks up by device name.

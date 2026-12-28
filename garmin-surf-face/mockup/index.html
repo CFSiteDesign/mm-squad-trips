@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surf and fitness watch face mock-up</title>
+<meta name="claude:search" content="An actual-size, labelled mock-up of a custom surf and fitness watch face for the round Instinct 3 AMOLED (45 or 50 mm). Switch between normal, always-on, phone-disconnected, no-data and Dawn Patrol states, compare a plain and a luxury finish with a minute track, seconds bead, tide gauge, moon phase and a one-second wake animation, calibrate the scale to your screen, and see which data source feeds each field. A black watch face on a deep teal page with callouts, a field-source table and a type-size table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1315);--ink:light-dark(#0f1a1d,#e4eced);--mut:light-dark(#4b5a5f,#a3b3b7);--band:light-dark(#0b4f57,#0a343a);--bink:#f2fbfc;--bmut:#bfdde1;--aqua:#2bd9ea;--line:light-dark(#d8e1e2,#24363c);--link:light-dark(#08636c,#62e2ee);--chip:light-dark(#eef4f4,#13262b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+.band{background:var(--band);color:var(--bink);padding:28px 16px 36px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0 0 8px}
+.lede{color:var(--bmut);margin:0 0 20px;max-width:68ch}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;margin-bottom:8px}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp>span{font-size:13px;color:var(--bmut)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #3d7c84;background:transparent;color:var(--bink);cursor:pointer}
+.seg button:disabled{opacity:.45;cursor:default}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.seg button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#062a2f}
+.seg button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
+details.cal{margin-top:6px}
+details.cal summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;width:max-content;max-width:100%}
+.calbox{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;padding:10px 0 4px}
+.calbox label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--bmut)}
+.calbox select,.calbox input[type=range]{font:16px Barlow,sans-serif;min-height:44px}
+.calbox select{background:#0e3d44;color:var(--bink);border:1px solid #3d7c84;border-radius:8px;padding:0 10px}
+.card{border:2px dashed var(--aqua);border-radius:8px;display:grid;place-items:center;color:var(--bmut);font-size:13px;text-align:center}
+#stage{margin-top:14px;overflow-x:auto}
+#watch{display:block;margin:0 auto}
+#legend{margin:10px 0 0;padding-left:22px;color:var(--bmut);font-size:15px}
+#legend b{color:var(--bink)}
+.note{font-size:14px;color:var(--bmut);margin:10px 0 0}
+main{padding:8px 16px 56px}
+h2{font:700 30px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:40px 0 6px}
+main p{max-width:72ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td:first-child{font-weight:600}
+.st{display:inline-block;white-space:normal;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;background:var(--chip)}
+.st.ok::before{content:"✓ "}.st.test::before{content:"? "}.st.no::before{content:"✕ "}
+.st.ok{color:light-dark(#0b6b3a,#7fe0a8)}.st.test{color:light-dark(#8a5300,#ffc26b)}.st.no{color:light-dark(#9d1c1c,#ff9b9b)}
+ul.tight{padding-left:20px;max-width:76ch}ul.tight li{margin:6px 0}
+.src{font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:500}.stack td:empty{display:none}}
+body.render{background:#000;margin:0}
+body.render>*{display:none}
+body.render #solo{display:block}
+#solo{display:none}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Surf and fitness face for Instinct 3 AMOLED</h1>
+<p class="lede">This is the recommended layout for your 50 mm case at actual size. Pick a state, match the scale to your screen once, then hold your wrist next to it. The values are samples.</p>
+<div class="ctl">
+<div class="grp"><span id="l-state">State</span><div class="seg" role="group" aria-labelledby="l-state" id="g-state"></div></div>
+<div class="grp"><span id="l-layout">Layout</span><div class="seg" role="group" aria-labelledby="l-layout" id="g-layout"></div></div>
+<div class="grp"><span id="l-dial">Dial</span><div class="seg" role="group" aria-labelledby="l-dial" id="g-dial"></div></div>
+<div class="grp"><span id="l-ocean">Ocean dials</span><div class="seg" role="group" aria-labelledby="l-ocean" id="g-ocean"></div></div>
+<div class="grp"><span id="l-theme">Colour</span><div class="seg" role="group" aria-labelledby="l-theme" id="g-theme"></div></div>
+<div class="grp"><span id="l-size">Case</span><div class="seg" role="group" aria-labelledby="l-size" id="g-size"></div></div>
+<div class="grp"><span id="l-zoom">Scale</span><div class="seg" role="group" aria-labelledby="l-zoom" id="g-zoom"></div></div>
+<div class="grp"><span id="l-lux">Finish</span><div class="seg" role="group" aria-labelledby="l-lux" id="g-lux"></div></div>
+<div class="grp"><span>Wake sequence</span><div class="seg"><button type="button" id="play">▶ Raise wrist</button></div></div>
+</div>
+<details class="cal" id="cal">
+<summary>Calibrate actual size</summary>
+<div class="calbox">
+<label for="preset">Screen<select id="preset">
+<option value="5.0">MacBook Pro or Air, default display scaling</option>
+<option value="6.0">iPhone (recent models)</option>
+<option value="3.78">Browser default (96 dpi)</option>
+<option value="custom">Matched with a card</option>
+</select></label>
+<label for="pxmm">Fine-tune: <span id="pxmmv"></span><input id="pxmm" type="range" min="2.5" max="9" step="0.02"></label>
+<div class="card" id="card">Hold a bank card here.<br>Drag until the edges match.</div>
+</div>
+</details>
+<div id="stage"><svg id="watch" role="img" aria-label="Watch face mock-up"></svg></div>
+<ol id="legend" hidden></ol>
+<p class="note" id="snote"></p>
+</div>
+</header>
+
+<main class="wrap">
+<h2>Where each field comes from</h2>
+<p>Garmin's own fitness fields are documented for watch faces. Dawn Patrol's forecast is not confirmed as readable by a third-party face, and the probe build is the first test. Stormglass is the fallback with documented swell and tide data.</p>
+<div class="scroll"><table class="stack" id="fields"><thead><tr><th>Field</th><th>Source on the watch</th><th>Subscription</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Type sizes at real scale</h2>
+<p>Cap heights are measured from the mock-up font (Barlow Condensed) and converted using each screen's pixel density: 390 px across 30.5 mm on the 45 mm case, and 416 px across 33.0 mm on the 50 mm.</p>
+<div class="scroll"><table id="sizes"><thead><tr><th>Element</th><th>Font px 45 / 50</th><th>Cap, 45 mm</th><th>Cap, 50 mm</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Reading the face</h2>
+<ul class="tight">
+<li><b>Tide without colour.</b> The tide arrow points up when the tide is rising and down when it is falling, and the word after it names the next turn. A rising tide always reads "▲ HIGH" and a falling tide reads "▼ LOW".</li>
+<li><b>Dashes mean missing data.</b> A missing surf height reads "— ft", never "0 ft", so it can't be mistaken for flat surf.</li>
+<li><b>Age, not just source.</b> In layouts A and B, the line under the surf height names the source and how old the forecast is ("SG · 25m" means Stormglass, fetched 25 minutes ago). Layout C shows only the spot there, and adds the age once the forecast is over an hour old or the phone is off ("PLAYGROUNDS · 3h old"). With the phone away, the face keeps showing the cached forecast for the current hour and the age keeps growing. Tide turns are predictions, so cached tide times stay correct offline for the days fetched.</li>
+<li><b>Sunrise and sunset</b> read left to right along the bottom in layouts B and C ("05:54 ☀ 18:32", as on your current face), or upwards along the left edge in layout A. They are for the selected spot, in spot time, and need no phone.</li>
+<li><b>Calm layout (C).</b> The same face with less on it: the spot name moves under the surf row as a quiet caption, the source and age line and the BPM / TOTAL KCAL label row go, and heart rate and kcal read as icon, number and a small unit. With the luxury finish, the edge carries 12 hour marks instead of 60 ticks. Eight text rows become six.</li>
+<li><b>Steps sideways (layouts B and C)</b> read upwards along the left edge, with the step goal as an arc on the edge beside them. You can read progress from the arc without reading the number.</li>
+<li><b>Surf height, not swell.</b> SURF is the height of the breaking wave faces at the spot, followed by the swell's period and direction. With Dawn Patrol it is Surfline's forecast for the break. With Stormglass the watch works it out from the offshore swell height and period: longer-period swell grows more as it reaches the reef. That estimate is marked ≈, and each spot has a factor you can tune after comparing it with real sessions.</li>
+<li><b>Moving parts (luxury finish).</b> While the watch is awake, a seconds bead steps round the edge, and the tide gauge on the right edge shows where the tide is between low and high. A moon phase sits at 12 o'clock. Each time you raise your wrist, a one-second sequence plays: the bead flies a full lap, both edge gauges sweep full and settle on their values, steps and kcal count up, and a single thin swell line runs under the surf row, writing in the numbers as its crest passes, then fades away. The time never moves, so it can always be read at a glance.</li>
+<li><b>Colour.</b> One accent colour carries the labels, icons, step arc and seconds bead; the values stay white. Pick from eight in the Colour row. Each comes with a deeper shade for the tide gauge and a pale tint for the always-on time, and every accent reads at least 7:1 against black.</li>
+<li><b>Dial.</b> Black keeps the AMOLED look and lets you pick the accent. The other seven are full colourways: background, numbers, units and accent change together. Midnight, Reef, Kelp, Dusk and Graphite are dark; Sand and Shell are light. A second row holds seven ocean dials: Abyss, Lagoon, Coral Sea, Storm and Golden Hour (dark), and Sea Glass and Sandbar (light). Light dials read best in bright sun but use more battery while the screen is awake. Always-on drops to black in every dial, because Garmin allows only 10% of pixels lit, and the time keeps the dial's tint.</li>
+<li><b>Always-on.</b> Only the time and the tide are shown, in thin type that shifts a few pixels each minute. This keeps lit pixels well under Garmin's 10% limit for AMOLED always-on mode.</li>
+<li><b>Buttons, no touch.</b> The Instinct 3 has five buttons and no touchscreen. Settings open from the watch-face menu, held on MENU (left middle button), and from the Garmin Connect app once the face is installed from the store as a beta.</li>
+</ul>
+<p class="src">Sample values: 09:24, 8,412 of 10,000 steps, 72 bpm, 1,486 total kcal, tide rising to high at 10:42, surf about 4–5 ft from 3.2 ft swell at 14 s from SSW, Stormglass forecast fetched 25 minutes ago, sunrise 05:54 and sunset 18:32 (Playgrounds, mid-December).</p>
+</main>
+
+<div id="solo"></div>
+
+<script>
+{
+const DEV = {45:{caseMm:45, dispMm:30.48, px:390}, 50:{caseMm:50, dispMm:33.02, px:416}};
+let W = '#ffffff', G = '#9aa6ab', BG = '#000000';      /* values, units, background: set by the dial */
+const AOD = '#cfd6d8', AODG = '#9aa6ab';
+/* colour options: one accent each, plus a deeper shade for the tide gauge, a pale lume tint for always-on and a dark track */
+const THEMES = [
+  {k:'aqua',     n:'Aqua',     a:'#2bd9ea', fill:'#1b8792', lume:'#c4eef2', track:'#2a3337'},
+  {k:'coral',    n:'Coral',    a:'#ff7a5c', fill:'#9e4c39', lume:'#ffdad1', track:'#3b2e2a'},
+  {k:'gold',     n:'Gold',     a:'#e5c06e', fill:'#8e7744', lume:'#f8edd6', track:'#38342c'},
+  {k:'volt',     n:'Volt',     a:'#c8f03c', fill:'#7c9525', lume:'#f0fbc8', track:'#353927'},
+  {k:'glacier',  n:'Glacier',  a:'#8ab8ff', fill:'#56729e', lume:'#deebff', track:'#2f343b'},
+  {k:'twilight', n:'Twilight', a:'#b294ff', fill:'#6e5c9e', lume:'#e9e1ff', track:'#33303b'},
+  {k:'hibiscus', n:'Hibiscus', a:'#ff5f9e', fill:'#9e3b62', lume:'#ffd2e4', track:'#3b2b31'},
+  {k:'silver',   n:'Silver',   a:'#c3ccd0', fill:'#797e81', lume:'#eef1f2', track:'#353636'}
+];
+let ACC = '#2bd9ea', TRACK = '#2a3337';
+/* full colourways: background, values, units and accent together. Black uses the Colour picker's accent.
+   Always-on stays on black for every dial (Garmin allows at most 10% lit pixels), with the dial's lume tint. */
+const DIALS = [
+  {k:'black',    n:'Black'},
+  {k:'midnight', n:'Midnight', bg:'#0b1a2e', ink:'#f5f1e8', mute:'#8e9db3', a:'#e2bd6a', lume:'#f1e3bf', feel:'navy and gold'},
+  {k:'reef',     n:'Reef',     bg:'#05363e', ink:'#ffffff', mute:'#8fb9be', a:'#ffd45c', lume:'#fff0c2', feel:'deep teal and sun yellow'},
+  {k:'kelp',     n:'Kelp',     bg:'#0e2a1f', ink:'#f1eee2', mute:'#93ab9c', a:'#e8955c', lume:'#f6dcc6', feel:'racing green, cream and copper'},
+  {k:'dusk',     n:'Dusk',     bg:'#24112a', ink:'#fff3ee', mute:'#b59cb0', a:'#ff7a5c', lume:'#ffd9cf', feel:'aubergine and coral'},
+  {k:'graphite', n:'Graphite', bg:'#1c2023', ink:'#ffffff', mute:'#8f999e', a:'#c8f03c', lume:'#eef8c8', feel:'tactical grey and volt'},
+  {k:'sand',     n:'Sand',     bg:'#ebe2cf', ink:'#1b1712', mute:'#665c4d', a:'#ad3a18', lume:'#f3e7d3', feel:'light: sand, ink and burnt orange', light:true},
+  {k:'shell',    n:'Shell',    bg:'#f3f1ec', ink:'#0e2230', mute:'#5f6d76', a:'#08707b', lume:'#d4eef0', feel:'light: white ceramic, navy and teal', light:true},
+  /* ocean dials */
+  {k:'abyss',    n:'Abyss',       ocean:true, bg:'#050f22', ink:'#ffffff', mute:'#8095b3', a:'#4ff5d8', lume:'#c8fbf1', feel:'deep water and bioluminescence'},
+  {k:'lagoon',   n:'Lagoon',      ocean:true, bg:'#06505c', ink:'#ffffff', mute:'#a8d3d8', a:'#f4d38f', lume:'#fbefd2', feel:'turquoise lagoon and white sand'},
+  {k:'coralsea', n:'Coral Sea',   ocean:true, bg:'#0b2f5c', ink:'#ffffff', mute:'#9db4d1', a:'#ff8a70', lume:'#ffdcd3', feel:'open-ocean blue and coral'},
+  {k:'storm',    n:'Storm',       ocean:true, bg:'#1f2c36', ink:'#f2f6f8', mute:'#93a3ad', a:'#8fe3c8', lume:'#d9f6ec', feel:'stormy slate and sea glass'},
+  {k:'golden',   n:'Golden Hour', ocean:true, bg:'#161a3d', ink:'#fff6ee', mute:'#a3a6c6', a:'#ffb347', lume:'#ffe6c4', feel:'evening sea and sunset amber'},
+  {k:'seaglass', n:'Sea Glass',   ocean:true, bg:'#d9eee8', ink:'#0b2a36', mute:'#4f6b70', a:'#0b6a72', lume:'#d4f0ea', feel:'light: pale seafoam and deep teal', light:true},
+  {k:'sandbar',  n:'Sandbar',     ocean:true, bg:'#ece2cc', ink:'#0d2a3f', mute:'#615c50', a:'#0f5d8a', lume:'#dcebf5', feel:'light: wet sand and ocean blue', light:true}
+];
+const hexMix = (a, b, t) => '#' + [1,3,5].map(i => { const x = parseInt(a.substr(i,2),16), y = parseInt(b.substr(i,2),16); return Math.round(x + (y - x)*t).toString(16).padStart(2,'0'); }).join('');
+const FF = '"Barlow Condensed","Arial Narrow",sans-serif';
+const STATES = [
+  ['normal','Normal'],['aod','Always-on'],['offline','Phone off'],['nodata','No data yet'],['surf','Dawn Patrol']
+];
+const NOTES = {
+  normal:'Stormglass fallback: the watch estimates surf height at the spot from the offshore swell and its period (≈ marks the estimate). Tide comes from the nearest station Stormglass picks. Sunrise and sunset are worked out on the watch. Layout C is the calm one: fewer rows and labels, more black. B keeps every label; A is the alternative you suggested.',
+  aod:'Always-on: time and tide only, thin type, layout shifted a few pixels every minute. Measured lit pixels: about LIT of the screen.',
+  offline:'Phone disconnected for 3 hours: the cached forecast for this hour stays visible with its age and a phone-off mark.',
+  nodata:'Before the first forecast arrives, or when the cache has run out: dashes, never zeros.',
+  surf:'If Dawn Patrol publishes a readable surf height: Surfline\'s forecast for the break, so no ≈.'
+};
+const LIT = {45:'6%', 50:'6%'};
+const S = {state:'normal', layout:'C', size:50, zoom:1, pxmm:5.0, lux:true, sec:24, theme:'aqua', dial:'black'};
+/* luxury finish */
+const LUX = {tick:'#353f43', tickMaj:'#6b787e', fill:'#1b8792', lume:'#c4eef2', shadow:'#2c3538', moonDark:'#1a2224', moonEdge:'#3a4448', moonLit:'#e6ecee'};
+function applyLook(){
+  const dl = DIALS.find(x => x.k === S.dial) || DIALS[0];
+  if(!dl.bg){
+    const t = THEMES.find(x => x.k === S.theme) || THEMES[0];
+    Object.assign(LUX, {tick:'#353f43', tickMaj:'#6b787e', shadow:'#2c3538', moonDark:'#1a2224', moonEdge:'#3a4448', moonLit:'#e6ecee', fill:t.fill, lume:t.lume});
+    ACC = t.a; TRACK = t.track; W = '#ffffff'; G = '#9aa6ab'; BG = '#000000';
+    return;
+  }
+  ACC = dl.a; W = dl.ink; G = dl.mute; BG = dl.bg;
+  TRACK = dl.light ? hexMix(dl.bg, '#000000', 0.1) : hexMix(dl.bg, dl.ink, 0.13);
+  Object.assign(LUX, {
+    fill: hexMix(dl.bg, dl.a, dl.light ? 0.8 : 0.62), lume: dl.lume,
+    tick: hexMix(dl.bg, dl.ink, 0.18), tickMaj: hexMix(dl.bg, dl.ink, 0.42),
+    shadow: dl.light ? hexMix(dl.bg, '#000000', 0.14) : hexMix(dl.bg, dl.ink, 0.16),
+    /* light dials: a dark disc with a pale lit part, like a moon-phase window on a white watch dial */
+    moonDark: dl.light ? hexMix(dl.bg, dl.ink, 0.82) : hexMix(dl.bg, dl.ink, 0.1),
+    moonEdge: dl.light ? hexMix(dl.bg, dl.ink, 0.82) : hexMix(dl.bg, dl.ink, 0.25),
+    moonLit:  dl.light ? hexMix(dl.bg, '#ffffff', 0.6) : hexMix(dl.bg, dl.ink, 0.88)
+  });
+}
+const SAMPLE_UTC = Date.UTC(2026, 11, 15, 1, 24);   /* 09:24 WITA on 15 Dec 2026 */
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const ease3 = x => { x = clamp01(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; };
+const out3 = x => 1 - Math.pow(1 - clamp01(x), 3);
+const polar = (r, deg) => { const a = deg*Math.PI/180; return [195 + r*Math.cos(a), 195 - r*Math.sin(a)]; };
+const grp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/* wake sequence values at t seconds after waking; null = settled */
+function wake(t, d){
+  if(t == null) return {bead:d.sec*6, steps:d.pct, tide:d.tide, count:1, reveal:1, wave:null, fade:1};
+  const sweep = v => t < 0.45 ? out3(t/0.45) : 1 + (v - 1)*ease3((t - 0.45)/0.5);
+  return {
+    bead: ease3(t/0.9) * (360 + d.sec*6),
+    steps: sweep(d.pct), tide: sweep(d.tide),
+    count: out3((t - 0.1)/0.7),
+    reveal: ease3((t - 0.08)/0.62),
+    wave: (t > 0.08 && t < 1.0) ? {o: t < 0.7 ? 1 : 1 - (t - 0.7)/0.3} : null,
+    fade: out3((t - 0.35)/0.4)
+  };
+}
+/* moon age in days (0 = new) and the lit shape, as seen from the southern hemisphere */
+function moonSVG(cx, cy, R, when){
+  const age = (((when - Date.UTC(2000, 0, 6, 18, 14))/86400000) % 29.530588 + 29.530588) % 29.530588;
+  const f = age/29.530588, k = Math.cos(2*Math.PI*f);
+  const waxing = f < 0.5;
+  const litRight = !waxing;                         /* southern hemisphere: waxing moon is lit on the left */
+  const rx = Math.abs(k)*R;
+  const top = `${cx} ${cy - R}`, bot = `${cx} ${cy + R}`;
+  const outer = `M${top} A${R} ${R} 0 0 ${litRight ? 1 : 0} ${bot}`;
+  const bulgeOut = k > 0;                           /* crescent: terminator bows towards the lit edge */
+  const term = `A${rx.toFixed(2)} ${R} 0 0 ${(litRight ? bulgeOut : !bulgeOut) ? 0 : 1} ${top} Z`;
+  return {svg:`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${LUX.moonDark}" stroke="${LUX.moonEdge}" stroke-width="1"/><path d="${outer} ${term}" fill="${LUX.moonLit}"/>`, age};
+}
+try{const v=parseFloat(localStorage.getItem('sfwf-pxmm'));if(v>2&&v<10)S.pxmm=v;}catch(e){}
+try{const v=localStorage.getItem('sfwf-theme');if(THEMES.some(t=>t.k===v))S.theme=v;}catch(e){}
+try{const v=localStorage.getItem('sfwf-dial');if(DIALS.some(t=>t.k===v))S.dial=v;}catch(e){}
+
+const cx2d = document.createElement('canvas').getContext('2d');
+const tw = (t,size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; return cx2d.measureText(t).width; };
+const capH = (size,wt) => { cx2d.font = `${wt} ${size}px ${FF}`; const m = cx2d.measureText('H0'); return m.actualBoundingBoxAscent || size*0.7; };
+
+/* icons, drawn in a local box, placed with translate */
+const ico = {
+  up:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M13 0 L26 17 L0 17 Z" fill="${c}"/><path d="M0 26 q6.5 -6 13 0 t13 0" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></g>`,
+  down:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M0 0 L26 0 L13 17 Z" fill="${c}"/><path d="M0 26 q6.5 -6 13 0 t13 0" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/></g>`,
+  steps:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M1 16 L1 9 Q1 6.5 3.4 6.5 L7.2 6.5 L9.4 2.6 L12.6 2.6 Q13.6 7.4 18 9.2 Q21 10.4 21 13 L21 16 Z" fill="${c}"/></g>`,
+  heart:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M9 16 L1.6 8.6 A4.3 4.3 0 0 1 9 2.9 A4.3 4.3 0 0 1 16.4 8.6 Z" fill="${c}"/></g>`,
+  flame:(x,y,c)=>`<g transform="translate(${x} ${y})"><path d="M8.6 0 C9.2 3.6 13.8 6.4 14.6 10.6 C15.4 15 12.2 18.6 7.6 18.6 C3 18.6 0.2 15.4 0.9 11.4 C1.4 8.6 3.2 7.2 4 4.6 C5.3 6.2 5.8 7.8 5.4 9.6 C7.8 7.6 9.2 4.4 8.6 0 Z" fill="${c}"/><path d="M7.8 10 C8.8 11.8 10.4 12.8 10.4 14.8 A2.8 2.8 0 0 1 4.8 14.8 C4.8 13.2 6.6 12.2 7.8 10 Z" fill="${BG}"/></g>`,
+  sunUp:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 9.5 V1.5 M9 4.5 L12 1.5 L15 4.5"/></g>`,
+  sunDown:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 17 H23"/><path d="M6.5 17 A5.5 5.5 0 0 1 17.5 17 Z" fill="${c}" stroke="none"/><path d="M2.5 12.5 L4.6 13.6 M21.5 12.5 L19.4 13.6 M5.6 7.6 L7.1 9.1 M18.4 7.6 L16.9 9.1"/><path d="M12 1.5 V9.5 M9 6.5 L12 9.5 L15 6.5"/></g>`,
+  sun:(x,y,c)=>`<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none"><path d="M1 16 H27"/><path d="M7.5 16 A6.5 6.5 0 0 1 20.5 16 Z" fill="${c}" stroke="none"/><path d="M2.6 10.6 L5 11.8 M25.4 10.6 L23 11.8 M6.6 4.8 L8.3 6.6 M21.4 4.8 L19.7 6.6 M14 0.8 V3.6"/></g>`,
+  phoneOff:(x,y,c)=>`<g transform="translate(${x} ${y})" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="1.5" width="10" height="16" rx="2.2"/><path d="M7.5 14.2 L10.5 14.2"/><path d="M1 1 L17 18.5" stroke="${BG}" stroke-width="5"/><path d="M1 1 L17 18.5"/></g>`
+};
+
+function txt(x,y,t,size,wt,fill,anchor='middle',extra=''){
+  return `<text x="${x}" y="${y}" font-family='${FF}' font-size="${size}" font-weight="${wt}" fill="${fill}" text-anchor="${anchor}" ${extra}>${t}</text>`;
+}
+/* a row of [text,size,weight,fill] or {icon,w,h,c} pieces centred on x */
+function row(x,y,parts,gap=6){
+  const ls = p => { const m = /letter-spacing="([\d.]+)"/.exec(p[4]||''); return m ? parseFloat(m[1])*(p[0].length - 1) : 0; };
+  const ws = parts.map(p=>p.icon? p.w : tw(p[0],p[1],p[2]) + ls(p));
+  let total = ws.reduce((a,b)=>a+b,0) + gap*(parts.length-1);
+  let cur = x - total/2, out = '';
+  parts.forEach((p,i)=>{
+    if(p.icon) out += ico[p.icon](cur, y - p.h, p.c);
+    else out += txt(cur, y, p[0], p[1], p[2], p[3], 'start', p[4]||'');
+    cur += ws[i] + gap;
+  });
+  return {svg:out, w:total};
+}
+
+const L = {spot:60, tide:103, time:220, swell:255, status:279, lab:304, num:338, bar:345, bot:370};
+const LC = {tide:96, time:216, surf:256, spot:284, fit:328, bot:370};   /* layout C: fewer rows, more black */
+const TX = 205;          /* time, swell and status sit a little right of centre, clear of the side strip */
+const STRIP = {x:45, y:200};
+const COLX = [118,195,272];
+
+function arcPath(r, a0, a1, sweep = 1){
+  const p = a => [195 + r*Math.cos(a*Math.PI/180), 195 - r*Math.sin(a*Math.PI/180)];
+  const [x0,y0] = p(a0), [x1,y1] = p(a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 ${sweep} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+function sideways(parts, gap){
+  const r = row(0, 0, parts, gap);
+  return {svg:`<g transform="translate(${STRIP.x} ${STRIP.y}) rotate(-90)">${r.svg}</g>`, w:r.w};
+}
+
+/* the wake sequence's swell: one hairline under the surf row; a low crest travels along it and the
+   surf values appear behind the crest (a plain clip, as the watch's setClip would do), then the line fades */
+function surfReveal(sr, y, w){
+  if(w.reveal >= 1 && !w.wave) return sr.svg;
+  const x0 = TX - sr.w/2 - 6, x1 = TX + sr.w/2 + 6;
+  const X = x0 + (x1 - x0)*clamp01(w.reveal);
+  let out = `<clipPath id="srv"><rect x="0" y="${y - 40}" width="${X.toFixed(1)}" height="60"/></clipPath><g clip-path="url(#srv)">${sr.svg}</g>`;
+  if(w.wave){
+    const yb = y + 7, A = 4, sg = 16, end = Math.min(X + 2*sg, x1);
+    let path = '';
+    for(let x = x0; x <= end + 0.01; x += 3){
+      const yy = yb - A*Math.exp(-Math.pow((x - X)/sg, 2));
+      path += (path ? ' L' : 'M') + x.toFixed(1) + ' ' + yy.toFixed(1);
+    }
+    out += `<path d="${path}" fill="none" stroke="${ACC}" stroke-opacity="${(0.8*w.wave.o).toFixed(2)}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return out;
+}
+/* surf height at the spot, then the swell's period and direction */
+function surfRow(d, y){
+  const dash = ['—',34,700,W], dot = ['·',30,700,G];
+  return d.sw
+    ? row(TX, y, [['SURF',23,600,ACC]].concat(d.est ? [['≈',30,700,G]] : []).concat([[d.surf,34,700,W],['ft',23,600,G],dot,[d.sw[1],34,700,W],['s',23,600,G],dot,[d.sw[2],34,700,W]]), 5)
+    : row(TX, y, [['SURF',23,600,ACC],dash,['ft',23,600,G],dot,dash,['s',23,600,G],dot,dash], 5);
+}
+function surfNote(d){
+  return !d.sw ? 'missing values show dashes' : d.est ? 'wave faces at the spot, estimated from 3.2 ft swell · swell period · direction' : 'Surfline forecast for the break · swell period · direction';
+}
+/* steps sideways on the left, with the goal as an arc along the edge (layouts B and C) */
+function stepsEdge(d, w){
+  let s = sideways([{icon:'steps',w:22,h:16,c:ACC},[d.steps,34,700,W]], 7).svg;
+  s += `<path d="${arcPath(184, 214, 146)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
+  if(w.steps > 0.005) s += `<path d="${arcPath(184, 214, 214 - 68*clamp01(w.steps))}" fill="none" stroke="${ACC}" stroke-width="6" stroke-linecap="round"/>`;
+  return s;
+}
+const STEPS_NOTE = ['Steps, sideways', 'as on your current face · the edge arc shows 84% of your step goal'];
+
+function face(state, layout, an){
+  applyLook();
+  const d = {spot:'PLAYGROUNDS', rising:true, next:'HIGH', at:'10:42', time:'09:24',
+    sw:['3.2','14','SSW'], src:'SG', age:'25m', rise:'05:54', set:'18:32', steps:'8,412', pct:0.8412, hr:'72', kcal:'1,486', surf:null, off:false,
+    stepsN:8412, kcalN:1486, tide:0.62, sec:S.sec};
+  const lux = S.lux;
+  const w = wake(lux && an ? an.t : null, d);
+  if(lux){ d.steps = grp(d.stepsN*w.count); d.kcal = grp(d.kcalN*w.count); }
+  d.surf = '4–5'; d.est = true;          /* 3.2 ft at 14 s, Komar–Gaughan x spot factor 0.8 = 4.6 ft */
+  if(state==='surf'){d.est=false; d.src='DP';}
+  if(state==='offline'){d.off=true; d.age='3h';}
+  if(state==='nodata'){d.next=null; d.sw=null; d.src=null;}
+  let s = `<circle cx="195" cy="195" r="195" fill="${state === 'aod' ? '#000' : BG}"/>`;
+  const A = {};
+  if(state==='aod'){
+    const dx = 5, dy = -4;
+    s += `<g transform="translate(${dx} ${dy})">`;
+    s += txt(195, 222, d.time, 124, 300, lux ? LUX.lume : AOD, 'middle', 'letter-spacing="1"');
+    const r = row(195, 274, [{icon:'up',w:26,h:24,c:AODG},[d.next,30,500,AODG],[d.at,30,500,AODG]], 8);
+    s += r.svg + '</g>';
+    A.time = [80+dx,160+dy,'L','Time', lux ? 'thin type in a soft lume tint, about 7 mm digits' : 'thin type, about 7 mm digits'];
+    A.tide = [195+r.w/2+dx,262+dy,'R','Tide','next turn only'];
+    A.shift = [300,330,'R','Burn-in shift','the whole layout moves a few pixels every minute'];
+    return {svg:s, A};
+  }
+  const calm = layout === 'C';
+  if(lux){
+    /* minute track: 60 fine ticks round the edge, longer every 5 minutes (C: the 12 hour marks only) */
+    for(let i = 0; i < 60; i++){
+      const maj = i % 5 === 0, a = 90 - i*6;
+      if(calm && !maj) continue;
+      const [x0,y0] = polar(maj ? 188 : 190.5, a), [x1,y1] = polar(194, a);
+      s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${maj ? LUX.tickMaj : LUX.tick}" stroke-width="${maj ? 2.4 : 1.4}"/>`;
+    }
+    /* moon phase at 12 o'clock */
+    s += moonSVG(195, 27, 9, SAMPLE_UTC).svg;
+    A.moon = [205, 27, 'R', 'Moon phase', 'worked out on the watch · tides run bigger near full and new moon'];
+    /* tide gauge on the right edge: L at the bottom, H at the top */
+    s += `<path d="${arcPath(184, -34, 34, 0)}" fill="none" stroke="${TRACK}" stroke-width="6" stroke-linecap="round"/>`;
+    if(d.next){
+      const lv = -34 + 68*clamp01(w.tide);
+      if(w.tide > 0.01) s += `<path d="${arcPath(184, -34, lv, 0)}" fill="none" stroke="${LUX.fill}" stroke-width="6" stroke-linecap="round"/>`;
+      const [nx0,ny0] = polar(176, lv), [nx1,ny1] = polar(191, lv);
+      s += `<line x1="${nx0.toFixed(1)}" y1="${ny0.toFixed(1)}" x2="${nx1.toFixed(1)}" y2="${ny1.toFixed(1)}" stroke="${W}" stroke-width="3.4" stroke-linecap="round"/>`;
+    }
+    const [hx,hy] = polar(167, 29), [lx,ly] = polar(167, -29);
+    if(!calm) s += txt(hx, hy + 5, 'H', 15, 600, G) + txt(lx, ly + 5, 'L', 15, 600, G);
+    A.gauge = [379, 195, 'R', 'Tide gauge', !d.next ? 'empty until there is tide data' : calm ? 'how far the tide is from low (bottom) to high (top) · the white mark moves as the tide does' : 'how far the tide is between low (L) and high (H) · the white mark moves as the tide does'];
+    /* seconds bead */
+    const [bx,by] = polar(191, 90 - w.bead);
+    s += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="3.3" fill="${ACC}"/>`;
+    const [tx0,ty0] = polar(191, -63);
+    A.bead = [tx0, ty0, 'R', 'Seconds', 'awake only: a bead steps round the edge, once a second · on waking it flies a full lap first'];
+  }
+  const sunParts = [[d.rise,24,600,W],{icon:'sun',w:28,h:17,c:ACC},[d.set,24,600,W]];
+  if(calm){
+    /* C · Calm: tide alone at the top, spot name moves under the surf row, no label row */
+    let tr;
+    if(d.next) tr = row(195, LC.tide, [{icon:d.rising?'up':'down', w:26, h:28, c:W},[d.next,38,700,W],[d.at,38,700,W]], 9);
+    else tr = row(195, LC.tide, [['TIDE',26,600,ACC],['—',38,700,W]], 10);
+    s += tr.svg;
+    A.tide = [195 + tr.w/2 + 4, LC.tide - 13, 'R', 'Tide', d.next ? 'rising ▲ · next high at 10:42, spot time (WITA)' : 'no tide data: dash'];
+    if(lux) s += txt(TX, LC.time + 3, d.time, 146, 700, LUX.shadow, 'middle', 'letter-spacing="-1"');
+    s += txt(TX, LC.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
+    A.time = [TX - tw(d.time,146,700)/2 + 8, LC.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
+    const sr = surfRow(d, LC.surf);
+    s += surfReveal(sr, LC.surf, w);
+    A.swell = [TX + sr.w/2 + 4, LC.surf - 11, 'R', 'Surf height', surfNote(d)];
+    /* spot name as a quiet caption; source and age only when they matter */
+    const cap = [d.spot, 21, 600, G, 'letter-spacing="2"'];
+    let sp;
+    if(!d.src) sp = row(TX, LC.spot, [cap, ['· NO FORECAST YET',21,600,G]], 6);
+    else if(d.off) sp = row(TX, LC.spot, [{icon:'phoneOff',w:18,h:18,c:W}, cap, [`· ${d.age} old`,21,600,W]], 6);
+    else sp = row(TX, LC.spot, [cap], 6);
+    s += `<g opacity="${w.fade.toFixed(2)}">` + sp.svg + '</g>';
+    A.spot = [TX - sp.w/2 - 4, LC.spot - 7, 'L', 'Spot', !d.src ? 'Playgrounds · no forecast cached yet'
+      : d.off ? 'Playgrounds · phone off, forecast fetched 3 h ago' : 'Playgrounds, Nusa Lembongan · change in settings · source and fetch time are in settings, and appear here only once the forecast is over an hour old'];
+    /* steps on the left edge, as on your current face */
+    s += stepsEdge(d, w);
+    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', ...STEPS_NOTE];
+    /* heart rate and kcal: icon, number, small unit; no label row */
+    const hr = row(124, LC.fit, [{icon:'heart',w:18,h:17,c:ACC},[d.hr,38,700,W],['bpm',21,600,G]], 6);
+    const kc = row(262, LC.fit, [{icon:'flame',w:16,h:19,c:ACC},[d.kcal,38,700,W],['kcal',21,600,G]], 6);
+    s += hr.svg + kc.svg;
+    A.hr = [124 - hr.w/2 - 3, LC.fit - 10, 'L', 'Heart rate', 'beats per minute, live'];
+    A.kcal = [262 + kc.w/2 + 3, LC.fit - 10, 'R', 'kcal (total)', "Garmin's daily total: resting + active · settings explain it"];
+    /* sunrise and sunset along the bottom */
+    const sun = row(195, LC.bot, sunParts, 8);
+    s += sun.svg;
+    A.rise = [195 - sun.w/2 - 3, LC.bot - 8, 'L', 'Sunrise', 'at the spot, in spot time · worked out on the watch'];
+    A.set = [195 + sun.w/2 + 3, LC.bot - 8, 'R', 'Sunset', 'same, from the spot coordinates'];
+    return {svg:s, A};
+  }
+  /* spot */
+  s += txt(195, L.spot, d.spot, 24, 600, ACC, 'middle', 'letter-spacing="1.5"');
+  A.spot = [195 - tw(d.spot,24,600)/2 - 4, L.spot - 9, 'L', 'Spot', 'Playgrounds, Nusa Lembongan · change in settings'];
+  /* tide */
+  let tr;
+  if(d.next) tr = row(195, L.tide, [{icon:d.rising?'up':'down', w:26, h:28, c:W},[d.next,38,700,W],[d.at,38,700,W]], 9);
+  else tr = row(195, L.tide, [['TIDE',26,600,ACC],['—',38,700,W]], 10);
+  s += tr.svg;
+  A.tide = [195 + tr.w/2 + 4, L.tide - 13, 'R', 'Tide', d.next ? 'rising ▲ · next high at 10:42, spot time (WITA)' : 'no tide data: dash'];
+  /* time */
+  if(lux) s += txt(TX, L.time + 3, d.time, 146, 700, LUX.shadow, 'middle', 'letter-spacing="-1"');
+  s += txt(TX, L.time, d.time, 146, 700, W, 'middle', 'letter-spacing="-1"');
+  A.time = [TX - tw(d.time,146,700)/2 + 8, L.time - 50, 'L', 'Time', 'largest element, about 8.5 mm digits'];
+  /* surf height at the spot, then the swell's period and direction */
+  const sr = surfRow(d, L.swell);
+  s += surfReveal(sr, L.swell, w);
+  A.swell = [TX + sr.w/2 + 4, L.swell - 11, 'R', 'Surf height', surfNote(d)];
+  /* forecast source and age */
+  let st;
+  if(!d.src) st = row(TX, L.status, [['NO FORECAST YET',21,600,G]]);
+  else if(d.off) st = row(TX, L.status, [{icon:'phoneOff',w:18,h:18,c:W},[`${d.src} · ${d.age}`,21,600,W]], 5);
+  else st = row(TX, L.status, [[`${d.src} · ${d.age}`,21,600,G]]);
+  s += `<g opacity="${w.fade.toFixed(2)}">` + st.svg + '</g>';
+  A.status = [TX + st.w/2 + 4, L.status - 7, 'R', 'Source · age', !d.src ? 'no forecast cached yet' : d.off ? 'phone off, forecast fetched 3 h ago' : d.src==='DP' ? 'Dawn Patrol, fetched 25 min ago' : 'Stormglass, fetched 25 min ago'];
+
+  if(layout==='B'){
+    /* steps sideways on the left, with the goal as an arc along the edge */
+    s += stepsEdge(d, w);
+    A.steps = [STRIP.x - 12, STRIP.y - 6, 'L', ...STEPS_NOTE];
+    /* heart rate and total kcal */
+    const FX = [132, 266];
+    s += row(FX[0], L.lab, [{icon:'heart',w:18,h:17,c:ACC},['BPM',23,600,ACC]], 5).svg;
+    s += row(FX[1], L.lab, [{icon:'flame',w:16,h:19,c:ACC},['TOTAL KCAL',23,600,ACC]], 5).svg;
+    s += txt(FX[0], L.num, d.hr, 38, 700, W);
+    s += txt(FX[1], L.num, d.kcal, 38, 700, W);
+    A.hr = [FX[0] - 22, L.num - 13, 'L', 'Heart rate', 'beats per minute, live'];
+    A.kcal = [FX[1] + 42, L.num - 13, 'R', 'Total kcal', "Garmin's daily total: resting + active"];
+    /* sunrise and sunset along the bottom */
+    const sun = row(195, L.bot, sunParts, 8);
+    s += sun.svg;
+    A.rise = [195 - sun.w/2 - 3, L.bot - 8, 'L', 'Sunrise', 'at the spot, in spot time · worked out on the watch'];
+    A.set = [195 + sun.w/2 + 3, L.bot - 8, 'R', 'Sunset', 'same, from the spot coordinates'];
+  } else {
+    /* sunrise and sunset sideways on the left */
+    const sw = sideways(sunParts, 8);
+    s += sw.svg;
+    A.rise = [STRIP.x - 12, STRIP.y + sw.w/2 - 28, 'L', 'Sunrise (bottom)', 'sideways, read upwards · spot time, worked out on the watch'];
+    A.set = [STRIP.x - 12, STRIP.y - sw.w/2 + 28, 'L', 'Sunset (top)', 'same, from the spot coordinates'];
+    /* steps, kcal, heart rate */
+    s += row(COLX[0], L.lab, [{icon:'steps',w:22,h:16,c:ACC},['STEPS',23,600,ACC]], 5).svg;
+    s += row(COLX[2], L.lab, [{icon:'flame',w:16,h:19,c:ACC},['TOTAL KCAL',23,600,ACC]], 5).svg;
+    s += txt(COLX[0], L.num, d.steps, 36, 700, W);
+    s += txt(COLX[2], L.num, d.kcal, 36, 700, W);
+    const hr = row(195, L.bot + 3, [{icon:'heart',w:18,h:17,c:ACC},[d.hr,34,700,W],['BPM',21,600,ACC]], 6);
+    s += hr.svg;
+    const bw = 66, bx = COLX[0] - bw/2;
+    s += `<rect x="${bx}" y="${L.bar}" width="${bw}" height="6" rx="3" fill="${TRACK}"/><rect x="${bx}" y="${L.bar}" width="${(bw*d.pct).toFixed(1)}" height="6" rx="3" fill="${ACC}"/>`;
+    A.steps = [bx + 2, L.bar + 3, 'L', 'Steps', 'bar shows 84% of your Garmin step goal'];
+    A.kcal = [COLX[2] + 40, L.num - 12, 'R', 'Total kcal', "Garmin's daily total: resting + active"];
+    A.hr = [195 + hr.w/2 + 3, L.bot - 6, 'R', 'Heart rate', 'beats per minute, live'];
+  }
+  return {svg:s, A};
+}
+
+function faceSVG(state, px, layout, an){
+  const f = face(state, layout || 'C', an);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 390 390"><defs><clipPath id="cc"><circle cx="195" cy="195" r="195"/></clipPath></defs><g clip-path="url(#cc)">${f.svg}</g></svg>`;
+}
+
+/* ---------- page ---------- */
+const svg = document.getElementById('watch');
+const stage = document.getElementById('stage');
+const legend = document.getElementById('legend');
+
+function seg(id, items, key, cast){
+  const g = document.getElementById(id);
+  g.innerHTML = items.map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('');
+  g.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    const prev = S[key];
+    S[key] = cast(b.dataset.v); if(key === 'theme' || key === 'dial') save(); sync(); draw();
+    if((key === 'state' && prev === 'aod' && S.state !== 'aod') || (key === 'lux' && S.lux && !prev)) play();
+  });
+}
+function sync(){
+  for(const [id,key] of [['g-state','state'],['g-layout','layout'],['g-dial','dial'],['g-ocean','dial'],['g-theme','theme'],['g-size','size'],['g-zoom','zoom'],['g-lux','lux']])
+    for(const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset.v===String(S[key])));
+  document.getElementById('pxmm').value = S.pxmm;
+  document.getElementById('pxmmv').textContent = S.pxmm.toFixed(2) + ' px per mm';
+  const card = document.getElementById('card');
+  card.style.width = (85.6*S.pxmm) + 'px'; card.style.height = (53.98*S.pxmm) + 'px';
+  const pre = document.getElementById('preset');
+  const m = [...pre.options].find(o=>o.value!=='custom' && Math.abs(parseFloat(o.value)-S.pxmm)<0.01);
+  pre.value = m ? m.value : 'custom';
+  const lit = LIT[S.size];
+  document.getElementById('snote').textContent = NOTES[S.state].replace('LIT', lit || 'under 10%')
+    + (!S.lux ? '' : S.state === 'aod' ? ' Luxury finish: the always-on time glows in a soft lume tint.' : ' Luxury finish: press Raise wrist to see the one-second wake sequence.');
+  document.getElementById('play').disabled = !S.lux || S.state === 'aod';
+  for(const b of document.querySelectorAll('#g-theme button')) b.disabled = S.dial !== 'black';
+  document.getElementById('l-theme').textContent = S.dial === 'black' ? 'Colour' : 'Colour (set by the dial)';
+}
+function save(){ try{localStorage.setItem('sfwf-pxmm', String(S.pxmm)); localStorage.setItem('sfwf-theme', S.theme); localStorage.setItem('sfwf-dial', S.dial);}catch(e){} }
+
+function wrap(t, maxW){
+  cx2d.font = '13.5px Barlow, sans-serif';
+  const lines = []; let cur = '';
+  for(const w of t.split(' ')){ const tst = cur ? cur + ' ' + w : w; if(cx2d.measureText(tst).width > maxW && cur){ lines.push(cur); cur = w; } else cur = tst; }
+  if(cur) lines.push(cur);
+  return lines;
+}
+
+function draw(){
+  const dv = DEV[S.size];
+  const k = S.pxmm * S.zoom;
+  const Rc = dv.caseMm/2 * k, r = dv.dispMm/2 * k;
+  const avail = Math.max(320, stage.clientWidth);
+  const labW = 230, gap = 30;
+  const wide = avail >= 2*(Rc + gap + labW) + 8;
+  const f = face(S.state, S.layout, null);
+  const ent = Object.entries(f.A);
+  const W0 = wide ? 2*(Rc + gap + labW) : Math.max(avail, 2*Rc + 70);
+  const cx = W0/2;
+  let H = 2*Rc + 48, cy = Rc + 24;
+  const sc = (2*r)/390;
+  const toS = (ax,ay)=>[cx - r + ax*sc, cy - r + ay*sc];
+
+  let out = '';
+  /* case and bezel */
+  const btn = (deg)=>{ const a = deg*Math.PI/180; const bx = cx + Math.cos(a)*(Rc-2), by = cy - Math.sin(a)*(Rc-2);
+    return `<rect x="${(bx - 0.9*k).toFixed(1)}" y="${(by - 2.6*k).toFixed(1)}" width="${(1.8*k).toFixed(1)}" height="${(5.2*k).toFixed(1)}" rx="${(0.6*k).toFixed(1)}" fill="#3a4448" transform="rotate(${-deg} ${bx.toFixed(1)} ${by.toFixed(1)})"/>`; };
+  out += [148,180,212,32,328].map(btn).join('');
+  out += `<circle cx="${cx}" cy="${cy}" r="${Rc}" fill="#1c2123" stroke="#3b4549" stroke-width="${Math.max(1,0.35*k)}"/>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${(r + 2.6*k)}" fill="#0d1011" stroke="#2c3438" stroke-width="${Math.max(1,0.25*k)}"/>`;
+  out += `<g transform="translate(${cx - r} ${cy - r}) scale(${sc})"><clipPath id="wc"><circle cx="195" cy="195" r="195"/></clipPath><g clip-path="url(#wc)" id="fg">${f.svg}</g></g>`;
+
+  /* labels */
+  let leg = '';
+  if(wide){
+    const sides = {L:[], R:[]};
+    ent.forEach(([key,a])=>{ const [sx,sy] = toS(a[0],a[1]); sides[a[2]].push({sx,sy,t:a[3],d:a[4]}); });
+    for(const side of ['L','R']){
+      const list = sides[side].sort((p,q)=>p.sy-q.sy);
+      let next = -1e9;
+      list.forEach(p=>{ p.lines = wrap(p.d, labW - 8); p.ly = Math.max(p.sy, next); next = p.ly + 26 + 17*p.lines.length; });
+      const bottom = list.length ? next + 4 : 0;
+      if(bottom > H) H = bottom;
+      const lx = side==='L' ? cx - Rc - gap : cx + Rc + gap;
+      list.forEach(p=>{
+        const ex = side==='L' ? lx + 6 : lx - 6;
+        out += `<line x1="${p.sx.toFixed(1)}" y1="${p.sy.toFixed(1)}" x2="${ex}" y2="${p.ly.toFixed(1)}" stroke="#7fe9f3" stroke-width="1.2"/><circle cx="${p.sx.toFixed(1)}" cy="${p.sy.toFixed(1)}" r="2.6" fill="#7fe9f3"/>`;
+        const anchor = side==='L' ? 'end' : 'start';
+        out += `<text x="${lx}" y="${(p.ly - 3).toFixed(1)}" text-anchor="${anchor}" font-family="Barlow,sans-serif" font-weight="700" font-size="16" fill="#f2fbfc">${p.t}</text>`;
+        out += `<text x="${lx}" y="${(p.ly + 15).toFixed(1)}" text-anchor="${anchor}" font-family="Barlow,sans-serif" font-size="13.5" fill="#bfdde1">` + p.lines.map((ln,i)=>`<tspan x="${lx}" dy="${i?17:0}">${ln}</tspan>`).join('') + `</text>`;
+      });
+    }
+    legend.hidden = true;
+  } else {
+    let n = 0;
+    ent.sort((p,q)=>p[1][1]-q[1][1]).forEach(([key,a])=>{
+      n++;
+      const [sx,sy] = toS(a[0],a[1]);
+      let vx = sx - cx, vy = sy - cy; const len = Math.hypot(vx,vy) || 1; vx/=len; vy/=len;
+      if(len < 4){ vx = a[2]==='L' ? -1 : 1; vy = 0; }
+      const mx = cx + vx*(Rc + 16), my = cy + vy*(Rc + 16);
+      out += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#7fe9f3" stroke-width="1.2"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.4" fill="#7fe9f3"/>`;
+      out += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="11" fill="#2bd9ea"/><text x="${mx.toFixed(1)}" y="${(my+5).toFixed(1)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="14" fill="#062a2f">${n}</text>`;
+      leg += `<li><b>${a[3]}</b>: ${a[4]}</li>`;
+    });
+    legend.innerHTML = leg; legend.hidden = false;
+  }
+  svg.setAttribute('width', W0); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', `0 0 ${W0} ${H}`);
+  svg.setAttribute('aria-label', `Watch face mock-up, ${S.size} mm case, ${STATES.find(x=>x[0]===S.state)[1]} state`);
+  svg.innerHTML = out;
+}
+
+/* wake sequence: redraw only the face, about one second */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let anim = 0;
+function frame(an){ const g = document.getElementById('fg'); if(g) g.innerHTML = face(S.state, S.layout, an).svg; }
+function play(){
+  if(!S.lux || S.state === 'aod') return;
+  cancelAnimationFrame(anim);
+  const t0 = performance.now();
+  const step = now => {
+    const t = (now - t0)/1000;
+    if(t >= 1.1){ anim = 0; frame(null); return; }
+    frame({t}); anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+
+/* tables */
+const FIELDS = [
+  ['Time','System clock','None','ok','Confirmed'],
+  ['Steps and step goal','ActivityMonitor info: steps, stepGoal','None','ok','Confirmed'],
+  ['Heart rate','Activity info: current heart rate, with the latest heart-rate history sample as fallback','None','test','Test on watch: may be empty between sensor readings'],
+  ['Total kcal','ActivityMonitor info: calories (the day so far, resting + active)','None','test','Documented. Compare once with Garmin Connect'],
+  ['Active kcal','Not exposed to watch faces: no field and no complication','—','no','Not available. Setting stays disabled'],
+  ['Tide: rising or falling, next high or low','A: Dawn Patrol complication (Surfline tide, port "Shipwrecks – Lembongan"). B: Stormglass tide extremes, nearest station chosen automatically','A: Soul Surfer + iPhone app. B: free, 10 requests a day, personal use','test','A: probe test. B: check the station name on the first call'],
+  ['Surf height at the spot','A: Dawn Patrol complication, if it publishes Surfline\'s surf height. B: estimated on the watch from Stormglass swellHeight and swellPeriod (Komar–Gaughan breaking-wave formula × a spot factor), shown with ≈','A: Soul Surfer + iPhone app. B: free','test','A: probe test. B: estimate, tune the spot factor against real sessions'],
+  ['Swell period and direction','A: Dawn Patrol complication. B: Stormglass swellPeriod, swellDirection (offshore model)','As above','test','A: probe test. B: documented'],
+  ['Sideways text (steps or sun times)','Rotated text with one of Garmin\'s vector fonts if the watch has them, otherwise a small pre-rotated digit font built into the face','None','test','Probe checks for vector fonts and draws a sideways sample'],
+  ['Sunrise and sunset','Worked out on the watch from the spot coordinates (standard solar formula), so no phone or GPS is needed. Garmin\'s Weather.getSunrise / getSunset can return nothing without a phone location','None','test','Formula is ours. Check once against a published sunrise table'],
+  ['Source and last update','Stored by the face with each fetch','None','ok','Our own data'],
+  ['Phone connected','Device settings: phoneConnected','None','ok','Confirmed'],
+  ['Wake sequence (luxury finish)','A timer started in onExitSleep redraws about 20 frames over one second. Watch faces only get timers and animations in high-power mode, for about 10 seconds after a wrist raise or button press','None','test','Documented. Test the frame rate on the watch'],
+  ['Seconds bead','The face redraws every second while the watch is awake. Always-on mode stays still','None','ok','Documented'],
+  ['Tide gauge','Tide height between the last and next turn, from the same tide extremes as the tide row','As the tide row','test','Needs tide data, like the tide row'],
+  ['Moon phase','Worked out on the watch from the date (synodic month), no data needed','None','ok','Our formula'],
+  ['Last session waves and top speed','The watch records them, but Connect IQ activity history only gives type, start, duration and distance','Soul Surfer if Dawn Patrol publishes them','no','Not available unless the probe finds them']
+];
+document.querySelector('#fields tbody').innerHTML = FIELDS.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]}">${r[4]}</span></td></tr>`).join('');
+
+const SIZES = [['Time',146,700],['Tide row',38,700],['Heart rate and kcal numbers (B)',38,700],['Steps, sideways (B)',34,700],['Surf row values',34,700],['Sunrise, sunset (B: bottom row, A: sideways)',24,600],['Fitness labels incl. TOTAL KCAL',23,600],['Spot name',24,600],['Source · age',21,600]];
+function sizes(){
+  const d45 = 390/30.48, d50 = 416/33.02;
+  document.querySelector('#sizes tbody').innerHTML = SIZES.map(([n,px,wt])=>{
+    const c = capH(px,wt), p50 = Math.round(px*416/390), c50 = capH(p50,wt);
+    return `<tr><td>${n}</td><td>${px} / ${p50}</td><td>${(c/d45).toFixed(2)} mm</td><td>${(c50/d50).toFixed(2)} mm</td></tr>`;
+  }).join('');
+}
+
+/* render mode for PNG export (local use only) */
+const fontsIn = Promise.all(['300','500','600','700'].map(w=>document.fonts.load(`${w} 40px "Barlow Condensed"`))).catch(()=>{});
+const q = new URLSearchParams(location.search);
+if(q.get('render')){
+  document.body.classList.add('render');
+  fontsIn.then(()=>{
+    const px = parseInt(q.get('px')||'390',10);
+    S.lux = q.get('lux') !== '0';
+    S.theme = q.get('theme') || 'aqua';
+    S.dial = q.get('dial') || 'black';
+    const t = q.get('t');
+    document.getElementById('solo').innerHTML = faceSVG(q.get('render'), px, q.get('layout') || 'C', t == null ? null : {t: parseFloat(t)});
+    document.body.dataset.ready = '1';
+  });
+} else {
+  seg('g-state', STATES, 'state', String);
+  seg('g-layout', [['C','C · Calm'],['B','B · Steps sideways'],['A','A · Sun times sideways']], 'layout', String);
+  const dialBtn = t => [t.k, `<span class="sw" style="background:radial-gradient(circle, ${t.a || '#2bd9ea'} 0 32%, ${t.bg || '#000'} 36%)"></span>${t.n}`];
+  seg('g-ocean', DIALS.filter(t => t.ocean).map(dialBtn), 'dial', String);
+  seg('g-dial', DIALS.filter(t => !t.ocean).map(t => [t.k, `<span class="sw" style="background:radial-gradient(circle, ${t.a || '#2bd9ea'} 0 32%, ${t.bg || '#000'} 36%)"></span>${t.n}`]), 'dial', String);
+  seg('g-theme', THEMES.map(t => [t.k, `<span class="sw" style="background:${t.a}"></span>${t.n}`]), 'theme', String);
+  seg('g-size', [['50','50 mm (yours)'],['45','45 mm']], 'size', Number);
+  seg('g-zoom', [['1','Actual size'],['2','2×'],['3','3×']], 'zoom', Number);
+  seg('g-lux', [['true','Luxury'],['false','Plain']], 'lux', v => v === 'true');
+  document.getElementById('play').addEventListener('click', play);
+  if(!reduce) setInterval(() => { S.sec = new Date().getSeconds(); if(!anim && S.lux && S.state !== 'aod') frame(null); }, 1000);
+  document.getElementById('preset').addEventListener('change', e=>{ if(e.target.value!=='custom'){ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); } });
+  document.getElementById('pxmm').addEventListener('input', e=>{ S.pxmm = parseFloat(e.target.value); save(); sync(); draw(); });
+  const ro = new ResizeObserver(()=>draw()); ro.observe(stage);
+  sync(); draw(); sizes();
+  fontsIn.then(()=>{ draw(); sizes(); if(!reduce) setTimeout(play, 400); });
+}
+}
+</script>
+</body>
+</html>

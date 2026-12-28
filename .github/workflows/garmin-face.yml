@@ -1,0 +1,139 @@
+# Builds the Garmin surf watch face in garmin-surf-face/ so it can be installed
+# without a computer: download the "surf-face-build" artifact on your phone and
+# upload SurfFace.iq to the Connect IQ store as a beta (garmin-surf-face/docs/05-phone-install.md).
+#
+# Repository secrets:
+#   GARMIN_USERNAME, GARMIN_PASSWORD  required. A spare Garmin account is best: they are
+#                                     only used to download Garmin's SDK and device files.
+#   CIQ_DEVELOPER_KEY                 optional. Base64 of developer_key.der, so every build
+#                                     is signed with the same key. Without it each run uses
+#                                     a throwaway key.
+name: Garmin watch face build
+
+on:
+  push:
+    paths:
+      - 'garmin-surf-face/**'
+      - '.github/workflows/garmin-face.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garmin-face-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: garmin-surf-face
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Garmin login secrets
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: |
+          if [ -z "$GARMIN_USERNAME" ] || [ -z "$GARMIN_PASSWORD" ]; then
+            echo "::error title=Garmin login missing::Add the repository secrets GARMIN_USERNAME and GARMIN_PASSWORD (garmin-surf-face/docs/05-phone-install.md). They are only used to download Garmin's SDK and device files."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      # Community command-line version of Garmin's SDK Manager.
+      - name: Install the Connect IQ SDK manager
+        run: |
+          go install github.com/lindell/connect-iq-sdk-manager-cli@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Download the SDK and device files
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+        run: |
+          CLI="$(command -v connect-iq-sdk-manager || command -v connect-iq-sdk-manager-cli)"
+          "$CLI" agreement view > /dev/null
+          "$CLI" agreement accept
+          "$CLI" login || "$CLI" login --username "$GARMIN_USERNAME" --password "$GARMIN_PASSWORD"
+          "$CLI" sdk set latest || "$CLI" sdk set '^8.0.0' || "$CLI" sdk set '^7.0.0'
+          for device in instinct3amoled50mm instinct3amoled45mm; do
+            "$CLI" device download -d "$device" --include-fonts \
+              || "$CLI" device download -d "$device"
+          done
+          SDK="$("$CLI" sdk current-path | tail -1)"
+          chmod +x "$SDK"/bin/* || true
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "Using SDK at $SDK"
+
+      - name: Developer key
+        env:
+          CIQ_DEVELOPER_KEY: ${{ secrets.CIQ_DEVELOPER_KEY }}
+        run: |
+          DIR="$RUNNER_TEMP/ciq-key"
+          mkdir -p "$DIR"
+          if [ -n "$CIQ_DEVELOPER_KEY" ]; then
+            printf '%s' "$CIQ_DEVELOPER_KEY" | tr -d ' \r\n' | base64 -d > "$DIR/developer_key.der"
+          else
+            echo "::warning title=Throwaway signing key::No CIQ_DEVELOPER_KEY secret, so this build is signed with a one-off key. Fine for testing; for store updates, delete the old beta before uploading a new one."
+            openssl genrsa -out "$DIR/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$DIR/key.pem" -out "$DIR/developer_key.der" -nocrypt
+            rm "$DIR/key.pem"
+          fi
+          echo "GARMIN_KEY=$DIR/developer_key.der" >> "$GITHUB_ENV"
+
+      - name: Build the face and the probe
+        run: |
+          status=0
+          for target in "face 50" "face 45" "probe 50" "store"; do
+            echo "::group::build.sh $target"
+            ./build.sh $target > out.log 2>&1 || status=1
+            cat out.log
+            # compiler messages as annotations, readable on the pull request
+            { grep -E '^(ERROR|WARNING)' out.log || true; } | head -20 | while IFS= read -r line; do
+              msg="${line//'%'/'%25'}"
+              case "$line" in
+                ERROR*) echo "::error title=build.sh $target::$msg" ;;
+                *)      echo "::warning title=build.sh $target::$msg" ;;
+              esac
+            done || true
+            cat out.log >> build.log
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Upload the build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surf-face-build
+          path: |
+            garmin-surf-face/bin/*.prg
+            garmin-surf-face/bin/*.iq
+          retention-days: 14
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "## Surf face built"
+            echo
+            echo "Download **surf-face-build** below, then follow garmin-surf-face/docs/05-phone-install.md:"
+            echo
+            echo "- **SurfFace.iq**: upload to the Connect IQ store as a beta, then install from the Connect IQ app."
+            echo "- **SurfFace.prg**: 50 mm build for USB sideloading (SurfFace-45mm.prg for 45 mm)."
+            echo "- **SurfProbe.prg**: the probe, for USB sideloading."
+          } >> "$GITHUB_STEP_SUMMARY"

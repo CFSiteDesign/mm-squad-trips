@@ -1,0 +1,10 @@
+<strings>
+    <string id="AppName">Surf Face</string>
+    <string id="SpotTitle">Spot</string>
+    <string id="SpotPlaygrounds">Playgrounds, Nusa Lembongan</string>
+    <string id="SpotCeningan">Ceningan</string>
+    <string id="SpotUluwatu">Uluwatu</string>
+    <string id="CaloriesTitle">Calories</string>
+    <string id="CaloriesTotal">Total kcal (Garmin daily total)</string>
+    <string id="CaloriesPrompt">Active kcal is not offered: Garmin does not give watch faces an active-calories value, only the daily total (resting + active).</string>
+</strings>
