@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "run_id": "01a2c630-2eef-7cd6-82a0-13f12b08b630",
+  "refreshed_at": "2026-12-30T09:05:22.011726395Z",
+  "nudged_at": "2026-12-30T08:30:18.877Z",
+  "title": "Next steps toward ALL IN group adventures",
+  "period": "23 to 30 December 2026",
+  "window": {
+    "from": "2026-12-23",
+    "to": "2026-12-30",
+    "visits": 1
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "deposit-rule-matches-payment",
+      "lane": "polish",
+      "title": "Make the deposit offer match the payment screen",
+      "status": "open",
+      "problem": "Travellers booking a week out can be charged more than the page shows",
+      "cause": "The trip page counts days by the traveller's own clock, payment counts them in UTC, so it can say \"Deposit today\" and then charge the full fare.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Trip spots booked through Stripe checkout each week",
+        "window_days": 28
+      },
+      "cta": "Match the deposit offer",
+      "change": "Use one deposit rule on the trip page and at payment, so the amount shown is what's charged.",
+      "message": "Make the trip page and the payment screen use the same rule for when a $99 deposit is offered and when the balance is due. Today the page counts days on the traveller's clock and payment counts them in UTC, so a traveller can see \"Deposit today\" and be asked to pay in full. Step deposit-rule-matches-payment in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding IKSLZNDNCZQC5QJL. Files: src/lib/trip-helpers.ts, supabase/functions/admin-backfill-booking/index.ts, supabase/functions/create-checkout-session/index.ts. Fix: share one pure deposit eligibility and balance-date rule with an explicit business timezone across the browser, checkout and booking writers. Read in code: trip-helpers daysUntil uses local midnight, create-checkout-session daysUntil uses UTC midnight; both use a 7-day threshold; CheckoutPanel shows \"Deposit today\" from paymentLine. Visits to the published address: 1 in 23-30 Dec 2026;"
+    },
+    {
+      "id": "discount-codes-match-at-payment",
+      "lane": "polish",
+      "title": "Charge the two-code discount travellers were shown",
+      "status": "open",
+      "problem": "Travellers using two codes can pay a total with only one of them",
+      "cause": "The booking form shows both codes applied, but payment re-checks them on its own and quietly drops the second if it fails, so the total charged is higher.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Trip spots booked through Stripe checkout each week",
+        "window_days": 28
+      },
+      "cta": "Match code discounts",
+      "change": "Use one discount rule for codes and payment, and warn travellers if a code stops working.",
+      "message": "Make the booking form and payment use the same discount rules, so a traveller who sees two codes applied pays that total, or is told before paying that a code no longer works. Step discount-codes-match-at-payment in .lovable/north-star/next-steps.json.",
+      "context": "Fragile code finding YMTSBG6P45OGCUG5. Files: supabase/functions/create-checkout-session/index.ts, supabase/functions/validate-discount/index.ts. Fix: use a shared pricing helper for code pairing, discount calculation and capping, returning an explicit outcome that checkout and validation can handle consistently. Read in code: checkout's two-code check is its own copy of the rules and on any failure falls through to the first code alone with no message; the rules match today, so the gap shows when a code changes between checking and paying, such as reaching its usage limit."
+    },
+    {
+      "id": "deep-security-scan",
+      "lane": "launch",
+      "title": "Run a deep security scan of the app",
+      "status": "open",
+      "problem": "No one has checked that travellers can't see each other's bookings",
+      "cause": "The app keeps travellers' booking details and signs in squad leaders and staff, and no deep security scan has ever run on it.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Run a security scan",
+      "change": "Run a deep security scan across sign-in and booking pages, then pick which findings to fix.",
+      "message": "Run a deep security scan of my app to check that travellers, squad leaders and staff can only see and change their own data. None has run yet. Step deep-security-scan in .lovable/north-star/next-steps.json.",
+      "context": "Project facts: last deep security scan never. The app has squad and staff sign-in pages and saves bookings."
+    },
+    {
+      "id": "check-app-for-bugs",
+      "lane": "launch",
+      "title": "Check the app for bugs",
+      "status": "open",
+      "problem": "The app hasn't had a bug check yet",
+      "cause": "A check looks through the app and lists what is broken, so you can pick what to fix.",
+      "kind": "change",
+      "source": "qa-review",
+      "cta": "Check for bugs",
+      "change": "Run a bug check across the trip, booking and payment pages, then choose which issues to fix.",
+      "message": "Check my app for bugs and list what you find, so I can choose what to fix. It hasn't had a bug check yet. Step check-app-for-bugs in .lovable/north-star/next-steps.json.",
+      "context": "QA review status: never ran, due; 619 files in the project. The check-for-bugs skill does this."
+    }
+  ]
+}
