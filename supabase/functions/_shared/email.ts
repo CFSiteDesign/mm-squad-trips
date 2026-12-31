@@ -261,6 +261,13 @@ export function creatorPerksBlock(creatorCode?: string | null): string {
 </div>`;
 }
 
+/** "2027-01-13" as "Jan 13, 2027", the way every other guest email writes it. Anything that isn't a plain date is left alone. */
+function guestDate(d: string): string {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`) : null;
+  if (!day || Number.isNaN(day.getTime())) return d;
+  return day.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 // The one booking confirmation every guest gets (8 Oct 2026: no minimum, so
 // crews and independents both hear they're confirmed right away). Comms doc
 // 16 Oct 2026: no "guaranteed to run" and nothing about flights, here or in
@@ -317,7 +324,7 @@ ${balanceBlock}
 <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#333">${ITINERARY_NOTE}</p>
 <p style="margin:0 0 20px 0;font-size:13px;color:#555">Booking ref: <strong>{{bookingRef}}</strong> · <a href="{{bookingUrl}}" style="color:#0a0a0a">View booking</a></p>
 </td></tr>`,
-    v as unknown as Record<string, string>,
+    { ...v, departureDate: guestDate(v.departureDate), balanceDueDate: guestDate(v.balanceDueDate) } as unknown as Record<string, string>,
     // creatorPerks is trusted server-built HTML (the code inside is escaped),
     // so it is injected after render() rather than through it.
   ).replace("{{creatorPerks}}", creatorPerksBlock(v.creatorCode));
@@ -803,7 +810,7 @@ export function balancePaidEmail(v: {
 </td></tr>
 <tr><td style="padding:0 24px 16px 24px;font-size:16px;line-height:1.5">
 <p style="margin:0 0 12px 0">Hey {{firstName}},</p>
-<p style="margin:0 0 16px 0">We've just collected the final balance for your trip — you're 100% paid up. Time to pack 🎒</p>
+<p style="margin:0 0 16px 0">We've just collected the final balance for your trip, so you're 100% paid up. Time to pack 🎒</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #0a0a0a;margin:0 0 16px 0">
 <tr><td style="padding:10px 14px;border-bottom:1px solid #0a0a0a"><strong>Trip</strong></td><td style="padding:10px 14px;border-bottom:1px solid #0a0a0a">{{tripName}}</td></tr>
 <tr><td style="padding:10px 14px;border-bottom:1px solid #0a0a0a"><strong>Departure</strong></td><td style="padding:10px 14px;border-bottom:1px solid #0a0a0a">{{departureDate}}</td></tr>
@@ -816,7 +823,7 @@ export function balancePaidEmail(v: {
 </td></tr>`,
     v as Record<string, string>,
   );
-  return { subject: "Final payment confirmed — you're all paid up ✅", html: shell("Final payment receipt", inner) };
+  return { subject: "Final payment confirmed, you're all paid up ✅", html: shell("Final payment receipt", inner) };
 }
 
 export function balanceFailedEmail(v: {
